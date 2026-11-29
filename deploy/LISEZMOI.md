@@ -1,6 +1,6 @@
 # Déploiement de « Ma Zoé » sur le Synology DS220+
 
-Version 2.4.0 (lieux de recharge personnalisés, export Excel, consultation automatique sur le réseau local) : Spring Boot 4.2 / Java 25, Angular 22, PostgreSQL 19, connexion par identifiant / mot de passe.
+Version 2.5.0 (prix de l'essence séparé des tarifs et relevé mensuel automatique, lieux de recharge personnalisés, export Excel, consultation automatique sur le réseau local) : Spring Boot 4.2 / Java 25, Angular 22, PostgreSQL 19, connexion par identifiant / mot de passe.
 
 Les images sont publiées sur GitHub Container Registry : `ghcr.io/samuelgru/zoe-backend` et `ghcr.io/samuelgru/zoe-frontend`.
 
@@ -12,9 +12,9 @@ Fichiers :
 1. Mettre à jour la version dans `backend/pom.xml` et dans `deploy/docker-compose.yml` (les trois doivent être identiques), puis commiter.
 2. Poser et pousser le tag :
    ```bash
-   git tag v2.4.0 && git push origin main v2.4.0
+   git tag v2.5.0 && git push origin main v2.5.0
    ```
-3. Le workflow GitHub Actions « Publish » construit et publie les deux images (`:2.4.0` et `:latest`). Suivi dans l'onglet Actions.
+3. Le workflow GitHub Actions « Publish » construit et publie les deux images (`:2.5.0` et `:latest`). Suivi dans l'onglet Actions.
 
 ## Se connecter à GHCR (une seule fois sur le NAS)
 
@@ -103,6 +103,31 @@ sans saisie, modification ni suppression, et sans Tarifs ni Paramètres. Aucune 
   (ex. `,192.168.1.42` ou `,172.30.0.1` en accès direct). En cas de doute, `sudo docker logs --tail 5 zoe-frontend` donne
   l'adresse de connexion (début de ligne) et celle transmise par le proxy (fin de ligne).
 - Tous les appareils du réseau (y compris un Wi-Fi invité qui partagerait ce réseau) peuvent consulter les données.
+
+---
+
+## Mise à jour depuis la version 2.4.0
+
+1. **Sauvegarder la base** avant de démarrer (la migration est irréversible : elle supprime la colonne `tarif.prix_essence`) :
+   ```bash
+   sudo docker exec zoe-db pg_dump -U zoe -d zoe -Fc > zoe-avant-2.5.0.dump
+   ```
+2. Remplacer `docker-compose.yml` par celui de ce dossier, puis `sudo docker compose pull && sudo docker compose up -d`.
+3. Rien à saisir à la main : la migration `V5` s'applique toute seule au démarrage. Elle crée la table `prix_essence`, y reprend
+   l'historique du prix de l'essence (un prix par date d'effet des tarifs existants, valeurs inchangées) puis supprime la colonne
+   de la table des tarifs. La synthèse donne donc les mêmes résultats qu'avant.
+
+Nouveautés :
+- Page **Tarifs** : le prix de l'essence a son propre tableau (colonne « Source » : Manuel ou Auto).
+- **Relevé automatique** : chaque mois, le prix moyen du SP95-E10 des stations du département (35 par défaut) est ajouté à la date du 1er
+  du mois, depuis l'open data `data.economie.gouv.fr` (sans clé ni compte). Le serveur tente chaque jour à 6h30 et au démarrage
+  tant que le mois n'a pas de prix, puis ne fait plus rien : un prix déjà saisi à la main n'est jamais écrasé.
+  Variables facultatives dans `.env` : `ESSENCE_DEPARTEMENT` (défaut `35`), `ESSENCE_AUTO=false` pour désactiver.
+  Seul le code du département est envoyé à l'API ; le NAS doit pouvoir sortir en HTTPS.
+- **Export / import Excel** : nouvel onglet « Prix Essence ». Un ancien classeur (prix de l'essence dans la colonne E de « Prix Electricité »)
+  s'importe toujours.
+
+Retour en arrière vers la 2.4.0 : restaurer le dump de l'étape 1 (l'image 2.4.0 ne fonctionne pas sur une base migrée).
 
 ---
 

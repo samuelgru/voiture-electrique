@@ -23,7 +23,7 @@ services:
       retries: 10
 
   backend:
-    image: ghcr.io/samuelgru/zoe-backend:2.4.0
+    image: ghcr.io/samuelgru/zoe-backend:2.5.0
     container_name: zoe-backend
     restart: unless-stopped
     depends_on:
@@ -43,9 +43,12 @@ services:
       # Appareils connectés automatiquement en consultation (ex. 192.168.1.0/24), vide = désactivé
       LOCAL_NETWORK: ${LOCAL_NETWORK:-}
       ADMIN_SESSION_MINUTES: ${ADMIN_SESSION_MINUTES:-30}
+      # Relevé mensuel automatique du prix du SP95-E10 (open data, moyenne du département) ; ESSENCE_AUTO=false pour désactiver
+      ESSENCE_AUTO: ${ESSENCE_AUTO:-true}
+      ESSENCE_DEPARTEMENT: ${ESSENCE_DEPARTEMENT:-35}
 
   frontend:
-    image: ghcr.io/samuelgru/zoe-frontend:2.4.0
+    image: ghcr.io/samuelgru/zoe-frontend:2.5.0
     container_name: zoe-frontend
     restart: unless-stopped
     depends_on:
