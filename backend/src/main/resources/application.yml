@@ -44,6 +44,14 @@ management:
 
 zoe:
   timezone: Europe/Paris
+  essence:
+    # Relevé automatique du prix du SP95-E10 (moyenne du département), un prix par mois daté du 1er
+    actif: ${ESSENCE_AUTO:true}
+    departement: ${ESSENCE_DEPARTEMENT:35}
+    url: https://data.economie.gouv.fr/api/explore/v2.1/catalog/datasets/prix-des-carburants-en-france-flux-instantane-v2/records
+    stations-mini: 5
+    # Tentative quotidienne à 6h30 ; n'écrit qu'une fois par mois (rien si le mois a déjà un prix)
+    cron: 0 30 6 * * *
   securite:
     # Réseaux (CIDR, séparés par des virgules) connectés automatiquement en consultation ; vide = désactivé
     reseau-local: ${LOCAL_NETWORK:}

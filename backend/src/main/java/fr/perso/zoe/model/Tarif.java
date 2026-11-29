@@ -4,7 +4,7 @@ import jakarta.persistence.*;
 import java.time.LocalDate;
 import java.time.LocalTime;
 
-/** Prix de référence applicables à partir de {@link #dateEffet}. */
+/** Prix de l'électricité (HC/HP) et plage d'heures creuses applicables à partir de {@link #dateEffet}. */
 @Entity
 @Table(name = "tarif")
 public class Tarif {
@@ -22,9 +22,6 @@ public class Tarif {
     @Column(name = "prix_hp", nullable = false)
     private double prixHp;
 
-    @Column(name = "prix_essence", nullable = false)
-    private double prixEssence;
-
     @Column(name = "heure_debut_hc", nullable = false)
     private LocalTime heureDebutHc = LocalTime.of(22, 0);
 
@@ -39,8 +36,6 @@ public class Tarif {
     public void setPrixHc(double prixHc) { this.prixHc = prixHc; }
     public double getPrixHp() { return prixHp; }
     public void setPrixHp(double prixHp) { this.prixHp = prixHp; }
-    public double getPrixEssence() { return prixEssence; }
-    public void setPrixEssence(double prixEssence) { this.prixEssence = prixEssence; }
     public LocalTime getHeureDebutHc() { return heureDebutHc; }
     public void setHeureDebutHc(LocalTime heureDebutHc) { this.heureDebutHc = heureDebutHc; }
     public LocalTime getHeureFinHc() { return heureFinHc; }

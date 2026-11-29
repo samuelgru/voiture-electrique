@@ -37,9 +37,16 @@ export interface Tarif {
   dateEffet: string;
   prixHc: number;
   prixHp: number;
-  prixEssence: number;
   heureDebutHc: string;
   heureFinHc: string;
+}
+
+export interface PrixEssence {
+  id?: number;
+  dateEffet: string;
+  prixLitre: number;
+  /** MANUEL (saisi) ou AUTO (relevé mensuel automatique) */
+  source?: 'MANUEL' | 'AUTO';
 }
 
 export interface ReleveKm {

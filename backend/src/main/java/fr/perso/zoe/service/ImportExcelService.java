@@ -35,14 +35,16 @@ public class ImportExcelService {
     private final TarifRepository tarifRepository;
     private final ReleveKmRepository releveRepository;
     private final LieuPersoRepository lieuRepository;
+    private final PrixEssenceRepository prixEssenceRepository;
     private final ParametresService parametresService;
     private final ZoneId zone;
 
     public ImportExcelService(RechargeRepository rechargeRepository, TarifRepository tarifRepository,
                               ReleveKmRepository releveRepository, LieuPersoRepository lieuRepository,
-                              ParametresService parametresService,
+                              PrixEssenceRepository prixEssenceRepository, ParametresService parametresService,
                               @Value("${zoe.timezone:Europe/Paris}") String zone) {
         this.lieuRepository = lieuRepository;
+        this.prixEssenceRepository = prixEssenceRepository;
         this.rechargeRepository = rechargeRepository;
         this.tarifRepository = tarifRepository;
         this.releveRepository = releveRepository;
@@ -144,7 +146,6 @@ public class ImportExcelService {
                 t.setDateEffet(date.toLocalDate());
                 t.setPrixHc(hc);
                 t.setPrixHp(hp);
-                t.setPrixEssence(Optional.ofNullable(nombre(row.getCell(4))).orElse(0.0));
                 tarifs.put(t.getDateEffet(), t);
                 LocalTime hcDebut = heure(row.getCell(5));
                 LocalTime hcFin = heure(row.getCell(6));
@@ -159,6 +160,15 @@ public class ImportExcelService {
                 t.setHeureDebutHc(h[0]);
                 t.setHeureFinHc(h[1]);
             });
+
+            // ---------- Prix de l'essence : onglet « Prix Essence », à défaut l'ancienne colonne E de « Prix Electricité »
+            TreeMap<LocalDate, PrixEssence> prixEssence = new TreeMap<>();
+            Sheet feuilleEssence = feuille(wb, "prix essence");
+            if (feuilleEssence != null) {
+                lirePrixEssence(feuilleEssence, 1, 0, 1, prixEssence);
+            } else {
+                lirePrixEssence(prix, 2, 0, 4, prixEssence);
+            }
 
             // ---------- Synthèse : paramètres du contrat et relevés kilométriques
             List<ReleveKm> releves = new ArrayList<>();
@@ -211,10 +221,17 @@ public class ImportExcelService {
             rechargeRepository.deleteAllInBatch();
             lieuRepository.deleteAllInBatch();
             tarifRepository.deleteAllInBatch();
+            // Sans aucun prix dans le fichier, on conserve les prix existants (relevés automatiques compris)
+            if (!prixEssence.isEmpty()) {
+                prixEssenceRepository.deleteAllInBatch();
+            } else {
+                avertissements.add("Aucun prix de l'essence dans le fichier : prix existants conservés");
+            }
             releveRepository.deleteAllInBatch();
             lieuRepository.saveAll(lieux.values());
             rechargeRepository.saveAll(recharges);
             tarifRepository.saveAll(tarifs.values());
+            prixEssenceRepository.saveAll(prixEssence.values());
             releveRepository.saveAll(releves);
 
             return new ImportResultDto(recharges.size(), tarifs.size(), releves.size(), parametresImportes, avertissements);
@@ -245,7 +262,6 @@ public class ImportExcelService {
                 copie.setDateEffet(d);
                 copie.setPrixHc(base.getValue().getPrixHc());
                 copie.setPrixHp(base.getValue().getPrixHp());
-                copie.setPrixEssence(base.getValue().getPrixEssence());
                 tarifs.put(d, copie);
             }
         }
@@ -260,6 +276,19 @@ public class ImportExcelService {
     }
 
     // ---------------------------------------------------------------- utilitaires
+
+    /** Lit des couples (date, prix du litre) à partir de la ligne {@code premiereLigne} (0-based). */
+    private static void lirePrixEssence(Sheet feuille, int premiereLigne, int colDate, int colPrix,
+                                        Map<LocalDate, PrixEssence> resultat) {
+        for (int i = premiereLigne; i <= feuille.getLastRowNum(); i++) {
+            Row row = feuille.getRow(i);
+            if (row == null) continue;
+            LocalDateTime date = dateHeure(row.getCell(colDate));
+            Double litre = nombre(row.getCell(colPrix));
+            if (date == null || litre == null) continue;
+            resultat.put(date.toLocalDate(), new PrixEssence(date.toLocalDate(), litre, SourcePrix.MANUEL));
+        }
+    }
 
     /** Dernier prix non nul de la colonne D (« Parc relai ») de l'onglet « Prix Electricité », 0 si absent. */
     private static double ancienPrixParcRelai(Sheet prix) {

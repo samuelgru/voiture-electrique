@@ -3,9 +3,11 @@ package fr.perso.zoe.service;
 import fr.perso.zoe.dto.RechargeDto;
 import fr.perso.zoe.model.LieuPerso;
 import fr.perso.zoe.model.Parametres;
+import fr.perso.zoe.model.PrixEssence;
 import fr.perso.zoe.model.ReleveKm;
 import fr.perso.zoe.model.Tarif;
 import fr.perso.zoe.repository.LieuPersoRepository;
+import fr.perso.zoe.repository.PrixEssenceRepository;
 import fr.perso.zoe.repository.ReleveKmRepository;
 import fr.perso.zoe.repository.TarifRepository;
 import org.apache.poi.ss.usermodel.*;
@@ -33,11 +35,13 @@ public class ExportExcelService {
     private final TarifRepository tarifRepository;
     private final ReleveKmRepository releveRepository;
     private final LieuPersoRepository lieuRepository;
+    private final PrixEssenceRepository prixEssenceRepository;
 
     public ExportExcelService(ParametresService parametresService, RechargeService rechargeService,
                               TarifRepository tarifRepository, ReleveKmRepository releveRepository,
-                              LieuPersoRepository lieuRepository) {
+                              LieuPersoRepository lieuRepository, PrixEssenceRepository prixEssenceRepository) {
         this.lieuRepository = lieuRepository;
+        this.prixEssenceRepository = prixEssenceRepository;
         this.parametresService = parametresService;
         this.rechargeService = rechargeService;
         this.tarifRepository = tarifRepository;
@@ -50,11 +54,12 @@ public class ExportExcelService {
                 rechargeService.lister(),
                 tarifRepository.findAllByOrderByDateEffetAsc(),
                 releveRepository.findAllByOrderByDateReleveAsc(),
-                lieuRepository.findAllByOrderByNomAsc());
+                lieuRepository.findAllByOrderByNomAsc(),
+                prixEssenceRepository.findAllByOrderByDateEffetAsc());
     }
 
     static byte[] ecrire(Parametres p, List<RechargeDto> recharges, List<Tarif> tarifs, List<ReleveKm> releves,
-                         List<LieuPerso> lieux)
+                         List<LieuPerso> lieux, List<PrixEssence> prixEssence)
             throws IOException {
         try (Workbook wb = new XSSFWorkbook(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
             Styles st = new Styles(wb);
@@ -62,6 +67,7 @@ public class ExportExcelService {
             zoe(wb, st, recharges);
             prix(wb, st, tarifs);
             lieux(wb, st, lieux);
+            essence(wb, st, prixEssence);
             lisezMoi(wb, st);
             wb.write(out);
             return out.toByteArray();
@@ -179,12 +185,32 @@ public class ExportExcelService {
         s.setColumnWidth(1, 12 * 256);
     }
 
+    private static void essence(Workbook wb, Styles st, List<PrixEssence> prix) {
+        Sheet s = wb.createSheet("Prix Essence");
+        String[] titres = {"Date", "Prix du litre"};
+        Row entete = s.createRow(0);
+        for (int i = 0; i < titres.length; i++) {
+            Cell c = entete.createCell(i);
+            c.setCellValue(titres[i]);
+            c.setCellStyle(st.entete);
+        }
+        int ligne = 1;
+        for (PrixEssence e : prix) {
+            Row row = s.createRow(ligne++);
+            Cell d = row.createCell(0);
+            d.setCellValue(e.getDateEffet());
+            d.setCellStyle(st.date);
+            row.createCell(1).setCellValue(e.getPrixLitre());
+        }
+        s.setColumnWidth(0, 14 * 256);
+        s.setColumnWidth(1, 14 * 256);
+    }
+
     private static void prix(Workbook wb, Styles st, List<Tarif> tarifs) {
         Sheet s = wb.createSheet("Prix Electricité");
         texte(s, "A1", "Prix Electricité", st.entete);
-        texte(s, "E1", "Essence", st.entete);
         texte(s, "F1", "Heures creuses", st.entete);
-        String[] titres = {"Date", "HC", "HP", "", "le litre", "début HC", "fin HC"};
+        String[] titres = {"Date", "HC", "HP", "", "", "début HC", "fin HC"};
         Row entete = s.createRow(1);
         for (int i = 0; i < titres.length; i++) {
             if (titres[i].isEmpty()) continue;
@@ -200,7 +226,6 @@ public class ExportExcelService {
             d.setCellStyle(st.date);
             row.createCell(1).setCellValue(t.getPrixHc());
             row.createCell(2).setCellValue(t.getPrixHp());
-            row.createCell(4).setCellValue(t.getPrixEssence());
             heure(row, 5, t.getHeureDebutHc(), st);
             heure(row, 6, t.getHeureFinHc(), st);
         }
@@ -214,14 +239,16 @@ public class ExportExcelService {
         String[] lignes = {
                 "Format du fichier d'import / export de « Ma Zoé »",
                 "",
-                "L'import remplace TOUTES les recharges, tarifs et relevés kilométriques. Les onglets sont reconnus par leur nom.",
+                "L'import remplace TOUTES les recharges, tarifs, prix de l'essence et relevés kilométriques. Les onglets sont reconnus par leur nom.",
                 "",
                 "Onglet « Zoe » : une ligne par recharge, titres en ligne 1, données dès la ligne 2.",
                 "  A Lieu : « maison » ou le nom d'un lieu de l'onglet « Lieux »   B début / C fin : date et heure   D % début / E % fin : entre 0 et 1 (ex. 0,67)",
                 "  G nb Watt/h : énergie en kWh   P Commentaire : facultatif.   Colonnes grisées (F, H, K à O) : calculées, ignorées à l'import.",
                 "",
                 "Onglet « Prix Electricité » : titres en ligne 2, données dès la ligne 3, un tarif par date d'effet.",
-                "  A Date   B HC (€/kWh)   C HP (€/kWh)   D (inutilisée ; l'ancien prix « Parc relai » n'est lu que pour créer ce lieu)   E Essence (€/litre)   F début HC / G fin HC : facultatifs (défaut 22:00 → 06:00).",
+                "  A Date   B HC (€/kWh)   C HP (€/kWh)   D (inutilisée ; l'ancien prix « Parc relai » n'est lu que pour créer ce lieu)   E (inutilisée ; l'ancien prix de l'essence n'est lu que si l'onglet « Prix Essence » est absent)   F début HC / G fin HC : facultatifs (défaut 22:00 → 06:00).",
+                "",
+                "Onglet « Prix Essence » (facultatif) : titres en ligne 1, un prix du litre de SP95-E10 par date d'effet : A Date   B prix du litre (€).",
                 "",
                 "Onglet « Lieux » (facultatif) : titres en ligne 1, un lieu de recharge par ligne : A nom   B prix du kWh (€). Un lieu cité dans « Zoe » mais absent ici est créé à 0 €.",
                 "",

@@ -23,7 +23,6 @@ class CalculRechargeServiceTest {
         t.setDateEffet(date);
         t.setPrixHc(0.1635);
         t.setPrixHp(0.2081);
-        t.setPrixEssence(1.7);
         t.setHeureDebutHc(LocalTime.of(22, 0));
         t.setHeureFinHc(finHc);
         return t;

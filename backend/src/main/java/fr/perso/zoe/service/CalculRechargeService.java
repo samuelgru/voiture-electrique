@@ -3,6 +3,7 @@ package fr.perso.zoe.service;
 import fr.perso.zoe.dto.RechargeDto;
 import fr.perso.zoe.model.Lieu;
 import fr.perso.zoe.model.Recharge;
+import fr.perso.zoe.model.PrixEssence;
 import fr.perso.zoe.model.Tarif;
 import org.springframework.stereotype.Service;
 
@@ -13,6 +14,7 @@ import java.time.LocalTime;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.Function;
 
 /**
  * Reproduit les colonnes calculées de l'onglet "Zoe" :
@@ -25,16 +27,26 @@ public class CalculRechargeService {
 
     /** Tarif en vigueur à une date : le dernier dont la date d'effet est ≤ date (équivalent XLOOKUP(..., -1)). */
     public Optional<Tarif> tarifApplicable(List<Tarif> tarifsTries, LocalDate date) {
-        Tarif trouve = null;
-        for (Tarif t : tarifsTries) {
-            if (!t.getDateEffet().isAfter(date)) {
+        return enVigueur(tarifsTries, Tarif::getDateEffet, date);
+    }
+
+    /** Prix de l'essence en vigueur à une date (même règle que les tarifs). */
+    public Optional<PrixEssence> prixEssenceApplicable(List<PrixEssence> prixTries, LocalDate date) {
+        return enVigueur(prixTries, PrixEssence::getDateEffet, date);
+    }
+
+    /** Dernier élément (liste triée par date d'effet) dont la date d'effet est ≤ date, à défaut le premier. */
+    private static <T> Optional<T> enVigueur(List<T> tries, Function<T, LocalDate> dateEffet, LocalDate date) {
+        T trouve = null;
+        for (T t : tries) {
+            if (!dateEffet.apply(t).isAfter(date)) {
                 trouve = t;
             } else {
                 break;
             }
         }
-        if (trouve == null && !tarifsTries.isEmpty()) {
-            trouve = tarifsTries.get(0);
+        if (trouve == null && !tries.isEmpty()) {
+            trouve = tries.get(0);
         }
         return Optional.ofNullable(trouve);
     }

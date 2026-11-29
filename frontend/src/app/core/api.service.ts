@@ -1,7 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
-import { ImportResult, LieuPerso, Parametres, Recharge, RechargeRequest, ReleveKm, Synthese, Tarif } from './models';
+import { ImportResult, LieuPerso, Parametres, PrixEssence, Recharge, RechargeRequest, ReleveKm, Synthese, Tarif } from './models';
 
 @Injectable({ providedIn: 'root' })
 export class ApiService {
@@ -35,6 +35,18 @@ export class ApiService {
   }
   supprimerTarif(id: number): Observable<void> {
     return this.http.delete<void>(`${this.base}/tarifs/${id}`);
+  }
+
+  prixEssence(): Observable<PrixEssence[]> {
+    return this.http.get<PrixEssence[]>(`${this.base}/prix-essence`);
+  }
+  enregistrerPrixEssence(p: PrixEssence): Observable<PrixEssence> {
+    return p.id
+      ? this.http.put<PrixEssence>(`${this.base}/prix-essence/${p.id}`, p)
+      : this.http.post<PrixEssence>(`${this.base}/prix-essence`, p);
+  }
+  supprimerPrixEssence(id: number): Observable<void> {
+    return this.http.delete<void>(`${this.base}/prix-essence/${id}`);
   }
 
   lieux(): Observable<LieuPerso[]> {

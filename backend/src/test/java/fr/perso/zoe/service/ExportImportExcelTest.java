@@ -4,6 +4,7 @@ import fr.perso.zoe.dto.ImportResultDto;
 import fr.perso.zoe.dto.RechargeDto;
 import fr.perso.zoe.model.*;
 import fr.perso.zoe.repository.LieuPersoRepository;
+import fr.perso.zoe.repository.PrixEssenceRepository;
 import fr.perso.zoe.repository.RechargeRepository;
 import fr.perso.zoe.repository.ReleveKmRepository;
 import fr.perso.zoe.repository.TarifRepository;
@@ -30,7 +31,6 @@ class ExportImportExcelTest {
         t.setDateEffet(date);
         t.setPrixHc(hc);
         t.setPrixHp(hp);
-        t.setPrixEssence(1.9);
         t.setHeureDebutHc(debutHc);
         t.setHeureFinHc(finHc);
         return t;
@@ -56,6 +56,9 @@ class ExportImportExcelTest {
         List<Tarif> tarifs = List.of(
                 tarif(LocalDate.of(2025, 9, 1), 0.1635, 0.2081, LocalTime.of(22, 0), LocalTime.of(6, 0)),
                 tarif(LocalDate.of(2026, 2, 1), 0.1579, 0.2065, LocalTime.of(23, 0), LocalTime.of(6, 20)));
+        List<PrixEssence> essence = List.of(
+                new PrixEssence(LocalDate.of(2025, 9, 1), 1.85, SourcePrix.MANUEL),
+                new PrixEssence(LocalDate.of(2026, 2, 1), 1.912, SourcePrix.AUTO));
         List<RechargeDto> recharges = List.of(
                 dto(Lieu.MAISON, LocalDateTime.of(2025, 9, 5, 21, 37), LocalDateTime.of(2025, 9, 6, 8, 49), 0.67, 1.0, 16.85, "Première recharge"),
                 dto(Lieu.AUTRE, LocalDateTime.of(2026, 3, 5, 12, 0), LocalDateTime.of(2026, 3, 5, 14, 0), null, null, 10, null));
@@ -67,17 +70,18 @@ class ExportImportExcelTest {
                 new ReleveKm(LocalDate.of(2025, 10, 1), 17517),
                 new ReleveKm(LocalDate.of(2026, 3, 15), 28396));
 
-        byte[] fichier = ExportExcelService.ecrire(p, recharges, tarifs, releves, List.of(travail));
+        byte[] fichier = ExportExcelService.ecrire(p, recharges, tarifs, releves, List.of(travail), essence);
 
         RechargeRepository rechargeRepo = mock(RechargeRepository.class);
         TarifRepository tarifRepo = mock(TarifRepository.class);
         ReleveKmRepository releveRepo = mock(ReleveKmRepository.class);
         LieuPersoRepository lieuRepo = mock(LieuPersoRepository.class);
+        PrixEssenceRepository essenceRepo = mock(PrixEssenceRepository.class);
         ParametresService parametresService = mock(ParametresService.class);
         Parametres cible = new Parametres();
         org.mockito.Mockito.when(parametresService.get()).thenReturn(cible);
 
-        ImportResultDto resultat = new ImportExcelService(rechargeRepo, tarifRepo, releveRepo, lieuRepo, parametresService, "Europe/Paris")
+        ImportResultDto resultat = new ImportExcelService(rechargeRepo, tarifRepo, releveRepo, lieuRepo, essenceRepo, parametresService, "Europe/Paris")
                 .importer(new ByteArrayInputStream(fichier));
 
         assertThat(resultat.recharges()).isEqualTo(2);
@@ -116,10 +120,18 @@ class ExportImportExcelTest {
         assertThat(tarifsLus.get(1).getDateEffet()).isEqualTo(LocalDate.of(2026, 2, 1));
         assertThat(tarifsLus.get(1).getPrixHc()).isCloseTo(0.1579, within(1e-9));
         assertThat(tarifsLus.get(1).getPrixHp()).isCloseTo(0.2065, within(1e-9));
-        assertThat(tarifsLus.get(1).getPrixEssence()).isCloseTo(1.9, within(1e-9));
         assertThat(tarifsLus.get(0).getHeureDebutHc()).isEqualTo(LocalTime.of(22, 0));
         assertThat(tarifsLus.get(1).getHeureDebutHc()).isEqualTo(LocalTime.of(23, 0));
         assertThat(tarifsLus.get(1).getHeureFinHc()).isEqualTo(LocalTime.of(6, 20));
+
+        ArgumentCaptor<Iterable<PrixEssence>> pc = ArgumentCaptor.forClass(Iterable.class);
+        verify(essenceRepo).saveAll(pc.capture());
+        List<PrixEssence> essenceLus = List.copyOf((java.util.Collection<PrixEssence>) pc.getValue());
+        assertThat(essenceLus).extracting(PrixEssence::getDateEffet)
+                .containsExactly(LocalDate.of(2025, 9, 1), LocalDate.of(2026, 2, 1));
+        assertThat(essenceLus.get(0).getPrixLitre()).isCloseTo(1.85, within(1e-9));
+        assertThat(essenceLus.get(1).getPrixLitre()).isCloseTo(1.912, within(1e-9));
+        verify(essenceRepo).deleteAllInBatch();
 
         ArgumentCaptor<Iterable<ReleveKm>> kc = ArgumentCaptor.forClass(Iterable.class);
         verify(releveRepo).saveAll(kc.capture());
@@ -128,5 +140,42 @@ class ExportImportExcelTest {
         assertThat(relevesLus).extracting(ReleveKm::getDateReleve)
                 .containsExactly(LocalDate.of(2025, 9, 1), LocalDate.of(2025, 10, 1), LocalDate.of(2026, 3, 15));
         assertThat(relevesLus).extracting(ReleveKm::getKilometrage).containsExactly(16203, 17517, 28396);
+    }
+
+    /** Ancien classeur : pas d'onglet « Prix Essence », le prix du litre est dans la colonne E de « Prix Electricité ». */
+    @Test
+    @SuppressWarnings("unchecked")
+    void ancienClasseurLitLePrixEssenceDansLaColonneE() throws Exception {
+        Parametres p = new Parametres();
+        p.setContratDebut(LocalDate.of(2025, 9, 1));
+        p.setContratDureeAns(3);
+        p.setContratKm(30000);
+        p.setKmDebut(16203);
+        byte[] fichier = ExportExcelService.ecrire(p,
+                List.of(dto(Lieu.MAISON, LocalDateTime.of(2025, 9, 5, 21, 37), LocalDateTime.of(2025, 9, 6, 8, 49), null, null, 10, null)),
+                List.of(tarif(LocalDate.of(2025, 9, 1), 0.1635, 0.2081, LocalTime.of(22, 0), LocalTime.of(6, 0))),
+                List.of(new ReleveKm(LocalDate.of(2025, 9, 1), 16203)), List.of(), List.of());
+        byte[] ancien;
+        try (org.apache.poi.ss.usermodel.Workbook wb = new org.apache.poi.xssf.usermodel.XSSFWorkbook(new ByteArrayInputStream(fichier));
+             java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream()) {
+            wb.removeSheetAt(wb.getSheetIndex("Prix Essence"));
+            wb.getSheet("Prix Electricité").getRow(2).createCell(4).setCellValue(1.77);
+            wb.write(out);
+            ancien = out.toByteArray();
+        }
+
+        PrixEssenceRepository essenceRepo = mock(PrixEssenceRepository.class);
+        ParametresService parametresService = mock(ParametresService.class);
+        org.mockito.Mockito.when(parametresService.get()).thenReturn(new Parametres());
+        new ImportExcelService(mock(RechargeRepository.class), mock(TarifRepository.class), mock(ReleveKmRepository.class),
+                mock(LieuPersoRepository.class), essenceRepo, parametresService, "Europe/Paris")
+                .importer(new ByteArrayInputStream(ancien));
+
+        ArgumentCaptor<Iterable<PrixEssence>> pc = ArgumentCaptor.forClass(Iterable.class);
+        verify(essenceRepo).saveAll(pc.capture());
+        List<PrixEssence> lus = List.copyOf((java.util.Collection<PrixEssence>) pc.getValue());
+        assertThat(lus).hasSize(1);
+        assertThat(lus.get(0).getDateEffet()).isEqualTo(LocalDate.of(2025, 9, 1));
+        assertThat(lus.get(0).getPrixLitre()).isCloseTo(1.77, within(1e-9));
     }
 }

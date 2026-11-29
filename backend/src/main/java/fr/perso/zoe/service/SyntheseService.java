@@ -4,8 +4,10 @@ import fr.perso.zoe.dto.MoisDto;
 import fr.perso.zoe.dto.RechargeDto;
 import fr.perso.zoe.dto.SyntheseDto;
 import fr.perso.zoe.model.Parametres;
+import fr.perso.zoe.model.PrixEssence;
 import fr.perso.zoe.model.ReleveKm;
 import fr.perso.zoe.model.Tarif;
+import fr.perso.zoe.repository.PrixEssenceRepository;
 import fr.perso.zoe.repository.ReleveKmRepository;
 import fr.perso.zoe.repository.TarifRepository;
 import org.springframework.beans.factory.annotation.Value;
@@ -25,16 +27,18 @@ public class SyntheseService {
     private final ParametresService parametresService;
     private final RechargeService rechargeService;
     private final TarifRepository tarifRepository;
+    private final PrixEssenceRepository prixEssenceRepository;
     private final ReleveKmRepository releveRepository;
     private final CalculRechargeService calcul;
     private final ZoneId zone;
 
     public SyntheseService(ParametresService parametresService, RechargeService rechargeService,
-                           TarifRepository tarifRepository, ReleveKmRepository releveRepository,
-                           CalculRechargeService calcul, @Value("${zoe.timezone:Europe/Paris}") String zone) {
+                           TarifRepository tarifRepository, PrixEssenceRepository prixEssenceRepository,
+                           ReleveKmRepository releveRepository, CalculRechargeService calcul, @Value("${zoe.timezone:Europe/Paris}") String zone) {
         this.parametresService = parametresService;
         this.rechargeService = rechargeService;
         this.tarifRepository = tarifRepository;
+        this.prixEssenceRepository = prixEssenceRepository;
         this.releveRepository = releveRepository;
         this.calcul = calcul;
         this.zone = ZoneId.of(zone);
@@ -49,6 +53,7 @@ public class SyntheseService {
     public SyntheseDto calculer(LocalDate aujourdhui) {
         Parametres p = parametresService.get();
         List<Tarif> tarifs = tarifRepository.findAllByOrderByDateEffetAsc();
+        List<PrixEssence> prixEssences = prixEssenceRepository.findAllByOrderByDateEffetAsc();
         List<ReleveKm> releves = releveRepository.findAllByOrderByDateReleveAsc();
         List<RechargeDto> recharges = rechargeService.lister();
 
@@ -112,7 +117,7 @@ public class SyntheseService {
             double kwh = rm.stream().mapToDouble(RechargeDto::kwh).sum();
             double cout = rm.stream().mapToDouble(RechargeDto::coutTotal).sum();
 
-            Double prixEssence = calcul.tarifApplicable(tarifs, m.atDay(1)).map(Tarif::getPrixEssence).orElse(null);
+            Double prixEssence = calcul.prixEssenceApplicable(prixEssences, m.atDay(1)).map(PrixEssence::getPrixLitre).orElse(null);
             Double coutEssence = null;
             Double gain = null;
             if (prixEssence != null && kmMensuel != null) {
@@ -149,7 +154,7 @@ public class SyntheseService {
         Double kwhAu100 = (kmParcourus != null && kmParcourus > 0) ? kwhTotal / kmParcourus * 100 : null;
 
         // --- Comparaison essence
-        Double prixLitre = calcul.tarifApplicable(tarifs, aujourdhui).map(Tarif::getPrixEssence).orElse(null);
+        Double prixLitre = calcul.prixEssenceApplicable(prixEssences, aujourdhui).map(PrixEssence::getPrixLitre).orElse(null);
         Double prixEssence100 = prixLitre != null ? p.getConsoEssenceL100() * prixLitre : null;
         double gainTotal = coutEssenceTotal - coutElec;
         long nbMoisAvecKm = mois.stream().filter(x -> x.kmMensuel() != null).count();
