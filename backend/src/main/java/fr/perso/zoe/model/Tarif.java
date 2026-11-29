@@ -28,6 +28,10 @@ public class Tarif {
     @Column(name = "heure_fin_hc", nullable = false)
     private LocalTime heureFinHc = LocalTime.of(6, 0);
 
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 10)
+    private SourcePrix source = SourcePrix.MANUEL;
+
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
     public LocalDate getDateEffet() { return dateEffet; }
@@ -38,6 +42,8 @@ public class Tarif {
     public void setPrixHp(double prixHp) { this.prixHp = prixHp; }
     public LocalTime getHeureDebutHc() { return heureDebutHc; }
     public void setHeureDebutHc(LocalTime heureDebutHc) { this.heureDebutHc = heureDebutHc; }
+    public SourcePrix getSource() { return source; }
+    public void setSource(SourcePrix source) { this.source = source; }
     public LocalTime getHeureFinHc() { return heureFinHc; }
     public void setHeureFinHc(LocalTime heureFinHc) { this.heureFinHc = heureFinHc; }
 }

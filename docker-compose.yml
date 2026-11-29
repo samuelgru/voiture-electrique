@@ -42,6 +42,8 @@ services:
       # Relevé mensuel automatique du prix du SP95-E10 (open data, moyenne du département) ; ESSENCE_AUTO=false pour désactiver
       ESSENCE_AUTO: ${ESSENCE_AUTO:-true}
       ESSENCE_DEPARTEMENT: ${ESSENCE_DEPARTEMENT:-35}
+      # Relevé automatique des tarifs réglementés d'électricité (CRE, Bleu HP/HC) ; ELECTRICITE_AUTO=false pour désactiver
+      ELECTRICITE_AUTO: ${ELECTRICITE_AUTO:-true}
 
   frontend:
     build: ./frontend

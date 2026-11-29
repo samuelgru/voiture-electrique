@@ -17,6 +17,8 @@ import { LieuPerso, PrixEssence, Tarif } from '../../core/models';
     <p class="muted">
       Chaque tarif s'applique à partir de sa date d'effet, jusqu'au tarif suivant.
       Une recharge prend le tarif en vigueur à sa date de début.
+      Un tarif « Auto » est relevé dans l'historique officiel des tarifs réglementés (EDF Bleu, HP/HC, TTC) de la CRE
+      quand un nouveau tarif entre en vigueur, avec les heures creuses du tarif précédent ; un tarif déjà saisi n'est jamais modifié.
     </p>
 
     @if (erreur()) {
@@ -49,6 +51,7 @@ import { LieuPerso, PrixEssence, Tarif } from '../../core/models';
               <th class="num">HC €/kWh</th>
               <th class="num">HP €/kWh</th>
               <th>Heures creuses</th>
+              <th>Source</th>
               <th></th>
             </tr>
           </thead>
@@ -59,6 +62,7 @@ import { LieuPerso, PrixEssence, Tarif } from '../../core/models';
                 <td class="num">{{ t.prixHc | currency: 'EUR' : 'symbol' : '1.4-4' }}</td>
                 <td class="num">{{ t.prixHp | currency: 'EUR' : 'symbol' : '1.4-4' }}</td>
                 <td>{{ t.heureDebutHc.slice(0, 5) }} → {{ t.heureFinHc.slice(0, 5) }}</td>
+                <td>{{ t.source === 'AUTO' ? 'Auto' : 'Manuel' }}</td>
                 <td>
                   <div class="actions">
                     <button class="icon" (click)="editer(t)" title="Modifier">✎</button>
@@ -67,7 +71,7 @@ import { LieuPerso, PrixEssence, Tarif } from '../../core/models';
                 </td>
               </tr>
             } @empty {
-              <tr><td colspan="5" class="muted">Aucun tarif.</td></tr>
+              <tr><td colspan="6" class="muted">Aucun tarif.</td></tr>
             }
           </tbody>
         </table>

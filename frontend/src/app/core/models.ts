@@ -37,6 +37,8 @@ export interface Tarif {
   dateEffet: string;
   prixHc: number;
   prixHp: number;
+  /** MANUEL (saisi) ou AUTO (relevé des tarifs réglementés de la CRE) */
+  source?: 'MANUEL' | 'AUTO';
   heureDebutHc: string;
   heureFinHc: string;
 }

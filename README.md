@@ -10,7 +10,7 @@ Les archives d'images se génèrent avec `./deploy/build-images.sh`.
 | **Synthèse** | onglet « Synthèse » (contrat, kilométrage, conso, comparaison essence, tableau mensuel) + 2 graphiques |
 | **Recharges** | onglet « Zoe » (heures HC/HP, coût HC, coût HP et total calculés automatiquement) |
 | **Kilométrage** | colonne « Kilométrage » de la synthèse + km actuel (un relevé au 1er de chaque mois) |
-| **Tarifs** | onglet « Prix Electricité » (+ plage d'heures creuses par tarif), prix de l'essence (SP95-E10, relevé automatique chaque mois) et lieux de recharge |
+| **Tarifs** | onglet « Prix Electricité » (+ plage d'heures creuses par tarif, nouveaux tarifs réglementés relevés automatiquement), prix de l'essence (SP95-E10, relevé automatique chaque mois) et lieux de recharge |
 | **Paramètres** | contrat (durée, km, compteur de départ, pénalité), conso essence, **export et import Excel** |
 
 Connexion obligatoire, deux comptes définis dans `.env` : **administrateur** (`ADMIN_USERNAME` / `ADMIN_PASSWORD`, accès à tout)
@@ -53,6 +53,7 @@ docker compose exec db pg_dump -U zoe -d zoe -Fc > zoe-$(date +%F).dump
 - **Mois** : une recharge compte dans le mois de sa date de début ; km mensuel = compteur du 1er du mois suivant (ou dernier relevé pour le mois en cours) − compteur du 1er du mois.
 - **Écart au contrat** : positif = km en trop. La pénalité s'applique à l'écart des mois clos.
 - **Simulation essence** : km du mois ÷ 100 × conso (L/100) × prix du litre en vigueur le 1er de ce mois (même règle que les tarifs : dernier prix dont la date d'effet est ≤ date).
+- **Tarifs de l'électricité** : chaque jour à 6h45 (et au démarrage), le serveur lit l'historique open data de la CRE (tarif réglementé EDF Bleu HP/HC, TTC). Si le tarif en vigueur est plus récent que le dernier tarif connu, il est ajouté à sa date d'effet officielle (source « Auto », heures creuses reprises du tarif précédent) ; un tarif existant n'est jamais modifié. `ELECTRICITE_AUTO=false` désactive le relevé (à faire hors tarif réglementé).
 - **Prix de l'essence** : table distincte des tarifs d'électricité. Chaque jour à 6h30 (et au démarrage), si le mois courant n'a pas encore de prix, le serveur relève la moyenne du SP95-E10 des stations du département (`ESSENCE_DEPARTEMENT`, 35 par défaut) sur l'open data des prix des carburants et l'enregistre au 1er du mois (source « Auto »). `ESSENCE_AUTO=false` désactive le relevé.
 
 ## Développement

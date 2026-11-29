@@ -1,9 +1,9 @@
 package fr.perso.zoe.model;
 
-/** Origine d'un prix de l'essence. */
+/** Origine d'un prix (essence ou tarif d'électricité). */
 public enum SourcePrix {
     /** Saisi dans l'application ou importé depuis Excel. */
     MANUEL,
-    /** Relevé automatiquement chaque mois (open data des prix des carburants). */
+    /** Relevé automatiquement (open data : prix des carburants, historique des tarifs réglementés de la CRE). */
     AUTO
 }

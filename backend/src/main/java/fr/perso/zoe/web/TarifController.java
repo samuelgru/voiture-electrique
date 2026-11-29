@@ -1,5 +1,6 @@
 package fr.perso.zoe.web;
 
+import fr.perso.zoe.model.SourcePrix;
 import fr.perso.zoe.model.Tarif;
 import fr.perso.zoe.repository.TarifRepository;
 import org.springframework.http.HttpStatus;
@@ -49,6 +50,8 @@ public class TarifController {
         if (tarif.getDateEffet() == null || tarif.getHeureDebutHc() == null || tarif.getHeureFinHc() == null) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Date d'effet et plage HC obligatoires");
         }
+        // Une saisie ou une modification faite dans l'appli donne un tarif manuel
+        tarif.setSource(SourcePrix.MANUEL);
         return repository.save(tarif);
     }
 }

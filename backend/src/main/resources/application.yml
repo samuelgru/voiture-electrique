@@ -52,6 +52,12 @@ zoe:
     stations-mini: 5
     # Tentative quotidienne à 6h30 ; n'écrit qu'une fois par mois (rien si le mois a déjà un prix)
     cron: 0 30 6 * * *
+  electricite:
+    # Relevé automatique des tarifs réglementés (Bleu HP/HC, TTC) depuis l'historique open data de la CRE
+    actif: ${ELECTRICITE_AUTO:true}
+    url: https://www.cre.fr/fileadmin/Documents/Open_data/Marches_de_detail/Option_HPHC.csv
+    # Tentative quotidienne à 6h45 ; n'écrit que si un tarif plus récent que le dernier connu est en vigueur
+    cron: 0 45 6 * * *
   securite:
     # Réseaux (CIDR, séparés par des virgules) connectés automatiquement en consultation ; vide = désactivé
     reseau-local: ${LOCAL_NETWORK:}
