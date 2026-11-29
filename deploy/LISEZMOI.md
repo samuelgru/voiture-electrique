@@ -1,6 +1,6 @@
 # Déploiement de « Ma Zoé » sur le Synology DS220+
 
-Version 2.5.0 (prix de l'essence séparé des tarifs et relevé mensuel automatique, lieux de recharge personnalisés, export Excel, consultation automatique sur le réseau local) : Spring Boot 4.2 / Java 25, Angular 22, PostgreSQL 19, connexion par identifiant / mot de passe.
+Version 2.6.0 (relevé automatique des tarifs d'électricité, prix de l'essence séparé des tarifs et relevé mensuel automatique, lieux de recharge personnalisés, export Excel, consultation automatique sur le réseau local) : Spring Boot 4.2 / Java 25, Angular 22, PostgreSQL 19, connexion par identifiant / mot de passe.
 
 Les images sont publiées sur GitHub Container Registry : `ghcr.io/samuelgru/zoe-backend` et `ghcr.io/samuelgru/zoe-frontend`.
 
@@ -12,9 +12,9 @@ Fichiers :
 1. Mettre à jour la version dans `backend/pom.xml` et dans `deploy/docker-compose.yml` (les trois doivent être identiques), puis commiter.
 2. Poser et pousser le tag :
    ```bash
-   git tag v2.5.0 && git push origin main v2.5.0
+   git tag v2.6.0 && git push origin main v2.6.0
    ```
-3. Le workflow GitHub Actions « Publish » construit et publie les deux images (`:2.5.0` et `:latest`). Suivi dans l'onglet Actions.
+3. Le workflow GitHub Actions « Publish » construit et publie les deux images (`:2.6.0` et `:latest`). Suivi dans l'onglet Actions.
 
 ## Se connecter à GHCR (une seule fois sur le NAS)
 
@@ -103,6 +103,23 @@ sans saisie, modification ni suppression, et sans Tarifs ni Paramètres. Aucune 
   (ex. `,192.168.1.42` ou `,172.30.0.1` en accès direct). En cas de doute, `sudo docker logs --tail 5 zoe-frontend` donne
   l'adresse de connexion (début de ligne) et celle transmise par le proxy (fin de ligne).
 - Tous les appareils du réseau (y compris un Wi-Fi invité qui partagerait ce réseau) peuvent consulter les données.
+
+---
+
+## Mise à jour depuis la version 2.5.0
+
+1. **Sauvegarder la base** (`sudo docker exec zoe-db pg_dump -U zoe -d zoe -Fc > zoe-avant-2.6.0.dump`), puis remplacer `docker-compose.yml`
+   par celui de ce dossier et lancer `sudo docker compose pull && sudo docker compose up -d`.
+2. La migration `V6` ajoute la colonne `source` à la table des tarifs ; tous les tarifs existants sont marqués « Manuel ».
+
+Nouveauté : **relevé automatique des tarifs d'électricité**. Chaque jour à 6h45 et au démarrage, le serveur lit l'historique officiel des
+tarifs réglementés de vente (EDF Bleu, option HP/HC, TTC) publié en open data par la CRE. Si le tarif en vigueur est plus récent que le
+dernier tarif de l'application, il l'ajoute à sa date d'effet officielle (ex. 01/08/2026) avec la source « Auto » ; les heures creuses
+(absentes du fichier de la CRE) sont reprises du tarif précédent. Un tarif existant n'est jamais modifié et un ancien tarif n'est jamais
+réintroduit. À désactiver avec `ELECTRICITE_AUTO=false` si vous quittez le tarif réglementé (les prix des offres de marché ne sont pas publiés).
+Le prix des recharges déjà enregistrées est recalculé avec le nouveau tarif dès sa date d'effet.
+
+Retour en arrière vers la 2.5.0 : restaurer le dump de l'étape 1.
 
 ---
 

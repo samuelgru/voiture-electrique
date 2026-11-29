@@ -23,7 +23,7 @@ services:
       retries: 10
 
   backend:
-    image: ghcr.io/samuelgru/zoe-backend:2.5.0
+    image: ghcr.io/samuelgru/zoe-backend:2.6.0
     container_name: zoe-backend
     restart: unless-stopped
     depends_on:
@@ -46,9 +46,11 @@ services:
       # Relevé mensuel automatique du prix du SP95-E10 (open data, moyenne du département) ; ESSENCE_AUTO=false pour désactiver
       ESSENCE_AUTO: ${ESSENCE_AUTO:-true}
       ESSENCE_DEPARTEMENT: ${ESSENCE_DEPARTEMENT:-35}
+      # Relevé automatique des tarifs réglementés d'électricité (CRE, Bleu HP/HC) ; ELECTRICITE_AUTO=false pour désactiver
+      ELECTRICITE_AUTO: ${ELECTRICITE_AUTO:-true}
 
   frontend:
-    image: ghcr.io/samuelgru/zoe-frontend:2.5.0
+    image: ghcr.io/samuelgru/zoe-frontend:2.6.0
     container_name: zoe-frontend
     restart: unless-stopped
     depends_on:
