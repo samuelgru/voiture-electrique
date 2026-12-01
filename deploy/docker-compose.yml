@@ -23,7 +23,7 @@ services:
       retries: 10
 
   backend:
-    image: ghcr.io/samuelgru/zoe-backend:2.7.0
+    image: ghcr.io/samuelgru/zoe-backend:2.8.0
     container_name: zoe-backend
     restart: unless-stopped
     depends_on:
@@ -55,7 +55,7 @@ services:
   # Passerelle vers MyRenault (kilométrage, recharges). Aucun port publié : seul le backend l'appelle.
   # Identifiants à renseigner dans .env (RENAULT_EMAIL, RENAULT_PASSWORD, RENAULT_VIN facultatif).
   renault-sidecar:
-    image: ghcr.io/samuelgru/zoe-renault-sidecar:2.7.0
+    image: ghcr.io/samuelgru/zoe-renault-sidecar:2.8.0
     container_name: zoe-renault-sidecar
     restart: unless-stopped
     environment:
@@ -66,7 +66,7 @@ services:
       TZ: Europe/Paris
 
   frontend:
-    image: ghcr.io/samuelgru/zoe-frontend:2.7.0
+    image: ghcr.io/samuelgru/zoe-frontend:2.8.0
     container_name: zoe-frontend
     restart: unless-stopped
     depends_on:

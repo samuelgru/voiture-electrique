@@ -60,6 +60,46 @@ class RenaultAutoServiceTest {
     }
 
     @Test
+    void releveHebdomadaireDateDuJour() {
+        when(releves.findAllByOrderByDateReleveAsc()).thenReturn(List.of(new ReleveKm(LocalDate.of(2026, 12, 1), 28677)));
+        when(client.kilometrage()).thenReturn(28810.0);
+
+        assertThat(service("2026-12-13T05:30:00Z").releverKilometrageHebdo()).isTrue();
+
+        ArgumentCaptor<ReleveKm> c = ArgumentCaptor.forClass(ReleveKm.class);
+        verify(releves).save(c.capture());
+        assertThat(c.getValue().getDateReleve()).isEqualTo(LocalDate.of(2026, 12, 13));
+        assertThat(c.getValue().getKilometrage()).isEqualTo(28810);
+    }
+
+    @Test
+    void releveHebdomadaireNeCreePasLeDebutDeMois() {
+        // aucun relevé en décembre : le dimanche deviendrait à tort le « début de mois »
+        when(releves.findAllByOrderByDateReleveAsc()).thenReturn(List.of(new ReleveKm(LocalDate.of(2026, 11, 1), 28000)));
+
+        assertThat(service("2026-12-13T05:30:00Z").releverKilometrageHebdo()).isFalse();
+        verify(client, never()).kilometrage();
+        verify(releves, never()).save(any());
+    }
+
+    @Test
+    void releveHebdomadaireNeFaitRienSiDejaReleveAujourdhui() {
+        when(releves.findAllByOrderByDateReleveAsc()).thenReturn(List.of(new ReleveKm(LocalDate.of(2026, 11, 1), 28000)));
+
+        assertThat(service("2026-11-01T05:30:00Z").releverKilometrageHebdo()).isFalse();
+        verify(client, never()).kilometrage();
+    }
+
+    @Test
+    void releveHebdomadaireIgnoreUnKilometrageInferieur() {
+        when(releves.findAllByOrderByDateReleveAsc()).thenReturn(List.of(new ReleveKm(LocalDate.of(2026, 12, 1), 28677)));
+        when(client.kilometrage()).thenReturn(28000.0);
+
+        assertThat(service("2026-12-13T05:30:00Z").releverKilometrageHebdo()).isFalse();
+        verify(releves, never()).save(any());
+    }
+
+    @Test
     void ignoreUnKilometrageInferieurAuDernierReleve() {
         when(releves.findAllByOrderByDateReleveAsc()).thenReturn(List.of(new ReleveKm(LocalDate.of(2026, 11, 1), 29000)));
         when(client.kilometrage()).thenReturn(28677.0);

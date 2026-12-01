@@ -64,6 +64,8 @@ zoe:
     url: ${RENAULT_URL:}
     jours: 30
     cron-km: 0 15 6 * * *
+    # Relevé hebdomadaire du kilométrage, le dimanche à 6h30 (en plus de celui du 1er du mois)
+    cron-km-hebdo: 0 30 6 * * SUN
     cron-recharges: 0 0 10 * * *
   securite:
     # Réseaux (CIDR, séparés par des virgules) connectés automatiquement en consultation ; vide = désactivé

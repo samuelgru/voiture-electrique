@@ -19,6 +19,7 @@ import org.springframework.stereotype.Service;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.YearMonth;
 import java.time.ZoneId;
 import java.util.Comparator;
 import java.util.List;
@@ -26,7 +27,8 @@ import java.util.List;
 /**
  * Relevés automatiques depuis la Zoé (via le sidecar MyRenault) :
  * <ul>
- *   <li><b>kilométrage</b> : un relevé daté du 1er du mois, pris dans les premiers jours du mois s'il n'existe pas ;</li>
+ *   <li><b>kilométrage</b> : un relevé daté du 1er du mois, pris dans les premiers jours du mois s'il n'existe pas,
+ *       et un relevé hebdomadaire (dimanche) qui tient à jour le kilométrage actuel ;</li>
  *   <li><b>recharges</b> : les recharges terminées sont ajoutées (lieu Maison) sauf si une recharge existante
  *       chevauche la même période. Une recharge saisie à la main n'est jamais modifiée ni doublée.</li>
  * </ul>
@@ -72,6 +74,11 @@ public class RenaultAutoService {
         releverKilometrage();
     }
 
+    @Scheduled(cron = "${zoe.renault.cron-km-hebdo:0 30 6 * * SUN}", zone = "${zoe.timezone:Europe/Paris}")
+    public void kilometrageHebdoPlanifie() {
+        releverKilometrageHebdo();
+    }
+
     @Scheduled(cron = "${zoe.renault.cron-recharges:0 0 10 * * *}", zone = "${zoe.timezone:Europe/Paris}")
     public void rechargesPlanifie() {
         importerRecharges();
@@ -111,6 +118,50 @@ public class RenaultAutoService {
             return false;
         } catch (Exception e) {
             log.warn("Relevé du kilométrage Renault impossible ({}), nouvel essai au prochain passage", e.toString());
+            return false;
+        }
+    }
+
+    /**
+     * Relevé hebdomadaire, daté d'aujourd'hui : met à jour le « km actuel » et la date du dernier relevé.
+     * La synthèse prend le premier relevé de chaque mois comme kilométrage de début de mois : si le mois n'a encore
+     * aucun relevé (celui du 1er a manqué), on n'en crée pas, il deviendrait à tort le début de mois.
+     *
+     * @return true si un relevé a été enregistré
+     */
+    public boolean releverKilometrageHebdo() {
+        if (!props.estActif()) {
+            return false;
+        }
+        try {
+            LocalDate aujourdhui = LocalDate.now(horloge);
+            List<ReleveKm> releves = releveRepository.findAllByOrderByDateReleveAsc();
+            if (releves.stream().anyMatch(r -> r.getDateReleve().equals(aujourdhui))) {
+                return false;
+            }
+            if (releves.stream().noneMatch(r -> YearMonth.from(r.getDateReleve()).equals(YearMonth.from(aujourdhui)))) {
+                log.warn("Relevé hebdomadaire ignoré : aucun relevé en {} (celui du 1er manque, à saisir à la main)",
+                        YearMonth.from(aujourdhui));
+                return false;
+            }
+            Double km = client.kilometrage();
+            if (km == null || km <= 0) {
+                log.warn("Kilométrage Renault indisponible, nouvel essai au prochain passage");
+                return false;
+            }
+            int valeur = (int) Math.round(km);
+            int dernier = releves.stream().mapToInt(ReleveKm::getKilometrage).max().orElse(0);
+            if (valeur < dernier) {
+                log.warn("Kilométrage Renault ({}) inférieur au dernier relevé ({}) : ignoré", valeur, dernier);
+                return false;
+            }
+            releveRepository.save(new ReleveKm(aujourdhui, valeur));
+            log.info("Kilométrage relevé au {} : {} km (Renault, hebdomadaire)", aujourdhui, valeur);
+            return true;
+        } catch (DataIntegrityViolationException e) {
+            return false;
+        } catch (Exception e) {
+            log.warn("Relevé hebdomadaire du kilométrage Renault impossible ({}), nouvel essai la semaine suivante", e.toString());
             return false;
         }
     }
