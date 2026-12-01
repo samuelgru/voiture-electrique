@@ -23,7 +23,7 @@ services:
       retries: 10
 
   backend:
-    image: ghcr.io/samuelgru/zoe-backend:2.6.0
+    image: ghcr.io/samuelgru/zoe-backend:2.7.0
     container_name: zoe-backend
     restart: unless-stopped
     depends_on:
@@ -48,9 +48,25 @@ services:
       ESSENCE_DEPARTEMENT: ${ESSENCE_DEPARTEMENT:-35}
       # Relevé automatique des tarifs réglementés d'électricité (CRE, Bleu HP/HC) ; ELECTRICITE_AUTO=false pour désactiver
       ELECTRICITE_AUTO: ${ELECTRICITE_AUTO:-true}
+      # Relevés depuis la Zoé (kilométrage du 1er du mois, recharges) via le sidecar MyRenault
+      RENAULT_AUTO: ${RENAULT_AUTO:-true}
+      RENAULT_URL: http://renault-sidecar:8000
+
+  # Passerelle vers MyRenault (kilométrage, recharges). Aucun port publié : seul le backend l'appelle.
+  # Identifiants à renseigner dans .env (RENAULT_EMAIL, RENAULT_PASSWORD, RENAULT_VIN facultatif).
+  renault-sidecar:
+    image: ghcr.io/samuelgru/zoe-renault-sidecar:2.7.0
+    container_name: zoe-renault-sidecar
+    restart: unless-stopped
+    environment:
+      RENAULT_EMAIL: ${RENAULT_EMAIL:-}
+      RENAULT_PASSWORD: ${RENAULT_PASSWORD:-}
+      RENAULT_VIN: ${RENAULT_VIN:-}
+      RENAULT_LOCALE: ${RENAULT_LOCALE:-fr_FR}
+      TZ: Europe/Paris
 
   frontend:
-    image: ghcr.io/samuelgru/zoe-frontend:2.6.0
+    image: ghcr.io/samuelgru/zoe-frontend:2.7.0
     container_name: zoe-frontend
     restart: unless-stopped
     depends_on:

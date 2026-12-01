@@ -1,6 +1,6 @@
 # Déploiement de « Ma Zoé » sur le Synology DS220+
 
-Version 2.6.0 (relevé automatique des tarifs d'électricité, prix de l'essence séparé des tarifs et relevé mensuel automatique, lieux de recharge personnalisés, export Excel, consultation automatique sur le réseau local) : Spring Boot 4.2 / Java 25, Angular 22, PostgreSQL 19, connexion par identifiant / mot de passe.
+Version 2.7.0 (relevé automatique du kilométrage et des recharges depuis la Zoé via MyRenault, relevé automatique des tarifs d'électricité, prix de l'essence séparé des tarifs et relevé mensuel automatique, lieux de recharge personnalisés, export Excel, consultation automatique sur le réseau local) : Spring Boot 4.2 / Java 25, Angular 22, PostgreSQL 19, connexion par identifiant / mot de passe.
 
 Les images sont publiées sur GitHub Container Registry : `ghcr.io/samuelgru/zoe-backend` et `ghcr.io/samuelgru/zoe-frontend`.
 
@@ -12,9 +12,9 @@ Fichiers :
 1. Mettre à jour la version dans `backend/pom.xml` et dans `deploy/docker-compose.yml` (les trois doivent être identiques), puis commiter.
 2. Poser et pousser le tag :
    ```bash
-   git tag v2.6.0 && git push origin main v2.6.0
+   git tag v2.7.0 && git push origin main v2.6.0
    ```
-3. Le workflow GitHub Actions « Publish » construit et publie les deux images (`:2.6.0` et `:latest`). Suivi dans l'onglet Actions.
+3. Le workflow GitHub Actions « Publish » construit et publie les trois images (backend, frontend et renault-sidecar, en `:2.7.0` et `:latest`). Suivi dans l'onglet Actions.
 
 ## Se connecter à GHCR (une seule fois sur le NAS)
 
@@ -103,6 +103,27 @@ sans saisie, modification ni suppression, et sans Tarifs ni Paramètres. Aucune 
   (ex. `,192.168.1.42` ou `,172.30.0.1` en accès direct). En cas de doute, `sudo docker logs --tail 5 zoe-frontend` donne
   l'adresse de connexion (début de ligne) et celle transmise par le proxy (fin de ligne).
 - Tous les appareils du réseau (y compris un Wi-Fi invité qui partagerait ce réseau) peuvent consulter les données.
+
+---
+
+## Mise à jour depuis la version 2.6.0
+
+1. **Sauvegarder la base** (`sudo docker exec zoe-db pg_dump -U zoe -d zoe -Fc > zoe-avant-2.7.0.dump`).
+2. Ajouter dans `.env` (voir `.env.example`) : `RENAULT_EMAIL` et `RENAULT_PASSWORD` (compte MyRenault), `RENAULT_VIN` (facultatif s'il n'y a
+   qu'un véhicule sur le compte). Le mot de passe est en clair dans ce fichier : le garder hors de git et en `chmod 600`.
+3. Remplacer `docker-compose.yml` par celui de ce dossier, puis `sudo docker compose pull && sudo docker compose up -d`. Aucune migration de base.
+
+Nouveauté : **relevé automatique depuis la Zoé**. Un nouveau conteneur `zoe-renault-sidecar` (aucun port publié, joint uniquement par le backend)
+interroge l'API MyRenault en lecture seule.
+- **Kilométrage** : chaque jour à 6h15 et au démarrage, s'il n'y a pas de relevé au 1er du mois, il en ajoute un daté du 1er, à condition
+  d'être dans les 3 premiers jours du mois. Un kilométrage inférieur au dernier relevé est ignoré.
+- **Recharges** : chaque jour à 10h et au démarrage, les recharges terminées des 30 derniers jours sont ajoutées (lieu « Maison », début, fin,
+  kWh et % de batterie). Les dates Renault (UTC) sont converties en heure de Paris. Une recharge qui chevauche une recharge existante est ignorée :
+  une saisie manuelle n'est jamais modifiée ni doublée. Une recharge supprimée à la main sera réimportée pendant 30 jours. Le lieu est à
+  corriger à la main (parc relais).
+- Désactiver avec `RENAULT_AUTO=false`. Si Renault change son API, le sidecar renvoie une erreur : un avertissement est journalisé et rien n'est écrit.
+
+Retour en arrière vers la 2.6.0 : restaurer le dump de l'étape 1.
 
 ---
 
