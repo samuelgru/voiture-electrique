@@ -44,6 +44,7 @@ construire() {
 
 construire zoe-backend backend
 construire zoe-frontend frontend
+construire zoe-renault-sidecar renault-sidecar
 
 if [[ "$AVEC_PG" == 1 ]]; then
   echo "==> Export de $IMAGE_PG"
@@ -58,4 +59,5 @@ echo
 echo "À copier sur le NAS dans /volume1/docker/zoe avec docker-compose.yml, puis :"
 echo "  sudo docker load -i zoe-backend-$VERSION.tar.gz"
 echo "  sudo docker load -i zoe-frontend-$VERSION.tar.gz"
+echo "  sudo docker load -i zoe-renault-sidecar-$VERSION.tar.gz"
 echo "  sudo docker compose up -d"

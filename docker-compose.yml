@@ -44,6 +44,23 @@ services:
       ESSENCE_DEPARTEMENT: ${ESSENCE_DEPARTEMENT:-35}
       # Relevé automatique des tarifs réglementés d'électricité (CRE, Bleu HP/HC) ; ELECTRICITE_AUTO=false pour désactiver
       ELECTRICITE_AUTO: ${ELECTRICITE_AUTO:-true}
+      # Relevés depuis la Zoé (kilométrage du 1er du mois, recharges) via le sidecar MyRenault
+      RENAULT_AUTO: ${RENAULT_AUTO:-false}
+      RENAULT_URL: http://renault-sidecar:8000
+
+  # Passerelle vers MyRenault (kilométrage, recharges). Aucun port publié : seul le backend l'appelle.
+  # Activer avec : docker compose --profile renault up -d (après avoir rempli RENAULT_* dans .env)
+  renault-sidecar:
+    profiles: ["renault"]
+    build: ./renault-sidecar
+    image: zoe-renault-sidecar:latest
+    restart: unless-stopped
+    environment:
+      RENAULT_EMAIL: ${RENAULT_EMAIL:-}
+      RENAULT_PASSWORD: ${RENAULT_PASSWORD:-}
+      RENAULT_VIN: ${RENAULT_VIN:-}
+      RENAULT_LOCALE: ${RENAULT_LOCALE:-fr_FR}
+      TZ: Europe/Paris
 
   frontend:
     build: ./frontend

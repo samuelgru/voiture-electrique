@@ -58,6 +58,13 @@ zoe:
     url: https://www.cre.fr/fileadmin/Documents/Open_data/Marches_de_detail/Option_HPHC.csv
     # Tentative quotidienne à 6h45 ; n'écrit que si un tarif plus récent que le dernier connu est en vigueur
     cron: 0 45 6 * * *
+  renault:
+    # Relevés depuis la Zoé via le sidecar MyRenault : kilométrage (1er du mois) et recharges terminées
+    actif: ${RENAULT_AUTO:false}
+    url: ${RENAULT_URL:}
+    jours: 30
+    cron-km: 0 15 6 * * *
+    cron-recharges: 0 0 10 * * *
   securite:
     # Réseaux (CIDR, séparés par des virgules) connectés automatiquement en consultation ; vide = désactivé
     reseau-local: ${LOCAL_NETWORK:}
