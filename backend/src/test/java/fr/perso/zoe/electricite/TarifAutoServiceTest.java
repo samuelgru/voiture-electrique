@@ -4,6 +4,7 @@ import fr.perso.zoe.electricite.TarifCreClient.TarifOfficiel;
 import fr.perso.zoe.model.SourcePrix;
 import fr.perso.zoe.model.Tarif;
 import fr.perso.zoe.repository.TarifRepository;
+import fr.perso.zoe.service.SynchroService;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
@@ -24,8 +25,9 @@ class TarifAutoServiceTest {
     private final Clock horloge = Clock.fixed(Instant.parse("2026-11-29T08:00:00Z"), ZoneId.of("Europe/Paris"));
     private final TarifRepository repository = mock(TarifRepository.class);
     private final TarifCreClient client = mock(TarifCreClient.class);
+    private final SynchroService synchro = mock(SynchroService.class);
     private final ElectriciteProperties props = new ElectriciteProperties(true, "http://x");
-    private final TarifAutoService service = new TarifAutoService(repository, client, props, horloge);
+    private final TarifAutoService service = new TarifAutoService(repository, client, props, synchro, horloge);
     private final TarifOfficiel officiel = new TarifOfficiel(LocalDate.of(2026, 8, 1), 0.1589, 0.2142);
 
     private static Tarif tarif(LocalDate date, LocalTime debutHc, LocalTime finHc) {
@@ -93,7 +95,7 @@ class TarifAutoServiceTest {
 
     @Test
     void desactiveOuEnErreurNeFaitRien() {
-        assertThat(new TarifAutoService(repository, client, new ElectriciteProperties(false, "x"), horloge).releverTarif()).isFalse();
+        assertThat(new TarifAutoService(repository, client, new ElectriciteProperties(false, "x"), synchro, horloge).releverTarif()).isFalse();
         verifyNoInteractions(client);
 
         when(client.tarifEnVigueur(any())).thenThrow(new IllegalStateException("CRE indisponible"));

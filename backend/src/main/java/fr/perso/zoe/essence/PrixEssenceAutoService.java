@@ -2,7 +2,9 @@ package fr.perso.zoe.essence;
 
 import fr.perso.zoe.model.PrixEssence;
 import fr.perso.zoe.model.SourcePrix;
+import fr.perso.zoe.model.SourceSynchro;
 import fr.perso.zoe.repository.PrixEssenceRepository;
+import fr.perso.zoe.service.SynchroService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -32,19 +34,22 @@ public class PrixEssenceAutoService {
     private final PrixEssenceRepository repository;
     private final PrixCarburantClient client;
     private final EssenceProperties props;
+    private final SynchroService synchro;
     private final Clock horloge;
 
     @Autowired
     public PrixEssenceAutoService(PrixEssenceRepository repository, PrixCarburantClient client,
-                                  EssenceProperties props, @Value("${zoe.timezone:Europe/Paris}") String zone) {
-        this(repository, client, props, Clock.system(ZoneId.of(zone)));
+                                  EssenceProperties props, SynchroService synchro,
+                                  @Value("${zoe.timezone:Europe/Paris}") String zone) {
+        this(repository, client, props, synchro, Clock.system(ZoneId.of(zone)));
     }
 
     PrixEssenceAutoService(PrixEssenceRepository repository, PrixCarburantClient client, EssenceProperties props,
-                           Clock horloge) {
+                           SynchroService synchro, Clock horloge) {
         this.repository = repository;
         this.client = client;
         this.props = props;
+        this.synchro = synchro;
         this.horloge = horloge;
     }
 
@@ -67,20 +72,27 @@ public class PrixEssenceAutoService {
         LocalDate debutMois = LocalDate.now(horloge).withDayOfMonth(1);
         try {
             if (repository.existsByDateEffet(debutMois)) {
+                synchro.succes(SourceSynchro.ESSENCE, "Prix du mois déjà enregistré");
                 return false;
             }
             return client.prixMoyenE10().map(prix -> {
                 repository.save(new PrixEssence(debutMois, prix, SourcePrix.AUTO));
                 log.info("Prix du SP95-E10 relevé pour le {} : {} €/L (département {})",
                         debutMois, prix, props.departement());
+                synchro.succes(SourceSynchro.ESSENCE, "Nouveau prix relevé : " + prix + " €/L");
                 return true;
-            }).orElse(false);
+            }).orElseGet(() -> {
+                synchro.echec(SourceSynchro.ESSENCE, "Prix de l'essence indisponible");
+                return false;
+            });
         } catch (DataIntegrityViolationException e) {
             // Prix saisi à la main entre-temps : on ne l'écrase jamais
+            synchro.succes(SourceSynchro.ESSENCE, "Prix du mois déjà enregistré");
             return false;
         } catch (Exception e) {
             // Ne jamais faire tomber le scheduler ni le démarrage : nouvel essai au prochain passage
             log.warn("Relevé du prix de l'essence impossible ({}), nouvel essai au prochain passage", e.toString());
+            synchro.echec(SourceSynchro.ESSENCE, "Relevé impossible : " + e.getMessage());
             return false;
         }
     }

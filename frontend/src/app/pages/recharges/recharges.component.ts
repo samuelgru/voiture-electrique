@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { ApiService, messageErreur } from '../../core/api.service';
 import { AuthService } from '../../core/auth.service';
 import { LieuPerso, Recharge, RechargeRequest } from '../../core/models';
+import { SynchroComponent } from '../../shared/synchro.component';
 
 interface FormRecharge {
   id: number | null;
@@ -19,7 +20,7 @@ interface FormRecharge {
 
 @Component({
   selector: 'app-recharges',
-  imports: [FormsModule, CurrencyPipe, DatePipe, DecimalPipe, PercentPipe],
+  imports: [FormsModule, CurrencyPipe, DatePipe, DecimalPipe, PercentPipe, SynchroComponent],
   templateUrl: './recharges.component.html',
 })
 export class RechargesComponent implements OnInit {

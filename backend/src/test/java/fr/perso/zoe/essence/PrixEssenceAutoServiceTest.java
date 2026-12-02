@@ -3,6 +3,7 @@ package fr.perso.zoe.essence;
 import fr.perso.zoe.model.PrixEssence;
 import fr.perso.zoe.model.SourcePrix;
 import fr.perso.zoe.repository.PrixEssenceRepository;
+import fr.perso.zoe.service.SynchroService;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -24,10 +25,11 @@ class PrixEssenceAutoServiceTest {
     private final Clock horloge = Clock.fixed(Instant.parse("2026-12-17T08:00:00Z"), PARIS);
     private final PrixEssenceRepository repository = mock(PrixEssenceRepository.class);
     private final PrixCarburantClient client = mock(PrixCarburantClient.class);
+    private final SynchroService synchro = mock(SynchroService.class);
     private final EssenceProperties props = new EssenceProperties(true, "35", "http://x", 5);
 
     private PrixEssenceAutoService service(EssenceProperties p) {
-        return new PrixEssenceAutoService(repository, client, p, horloge);
+        return new PrixEssenceAutoService(repository, client, p, synchro, horloge);
     }
 
     @Test

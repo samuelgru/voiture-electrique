@@ -1,7 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { Observable } from 'rxjs';
-import { ImportResult, LieuPerso, Parametres, PrixEssence, Recharge, RechargeRequest, ReleveKm, Synthese, Tarif } from './models';
+import { Observable, map } from 'rxjs';
+import { ImportResult, LieuPerso, Parametres, PrixEssence, Recharge, RechargeRequest, ReleveKm, SourceSynchro, StatutSynchro, Synthese, Tarif } from './models';
 
 @Injectable({ providedIn: 'root' })
 export class ApiService {
@@ -78,6 +78,13 @@ export class ApiService {
   }
   enregistrerParametres(p: Parametres): Observable<Parametres> {
     return this.http.put<Parametres>(`${this.base}/parametres`, p);
+  }
+
+  statutSynchro(source: SourceSynchro): Observable<StatutSynchro> {
+    return this.http.get<StatutSynchro[]>(`${this.base}/synchro`).pipe(map((l) => l.find((s) => s.source === source)!));
+  }
+  forcerSynchro(source: SourceSynchro): Observable<StatutSynchro> {
+    return this.http.post<StatutSynchro>(`${this.base}/synchro/${source}`, null);
   }
 
   exporter(): Observable<Blob> {

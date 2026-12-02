@@ -3,9 +3,11 @@ package fr.perso.zoe.renault;
 import fr.perso.zoe.model.Lieu;
 import fr.perso.zoe.model.Recharge;
 import fr.perso.zoe.model.ReleveKm;
+import fr.perso.zoe.model.SourceSynchro;
 import fr.perso.zoe.renault.RenaultClient.ChargeRenault;
 import fr.perso.zoe.repository.RechargeRepository;
 import fr.perso.zoe.repository.ReleveKmRepository;
+import fr.perso.zoe.service.SynchroService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -45,21 +47,23 @@ public class RenaultAutoService {
     private final RenaultProperties props;
     private final RechargeRepository rechargeRepository;
     private final ReleveKmRepository releveRepository;
+    private final SynchroService synchro;
     private final Clock horloge;
 
     @Autowired
     public RenaultAutoService(RenaultClient client, RenaultProperties props, RechargeRepository rechargeRepository,
-                              ReleveKmRepository releveRepository,
+                              ReleveKmRepository releveRepository, SynchroService synchro,
                               @Value("${zoe.timezone:Europe/Paris}") String zone) {
-        this(client, props, rechargeRepository, releveRepository, Clock.system(ZoneId.of(zone)));
+        this(client, props, rechargeRepository, releveRepository, synchro, Clock.system(ZoneId.of(zone)));
     }
 
     RenaultAutoService(RenaultClient client, RenaultProperties props, RechargeRepository rechargeRepository,
-                       ReleveKmRepository releveRepository, Clock horloge) {
+                       ReleveKmRepository releveRepository, SynchroService synchro, Clock horloge) {
         this.client = client;
         this.props = props;
         this.rechargeRepository = rechargeRepository;
         this.releveRepository = releveRepository;
+        this.synchro = synchro;
         this.horloge = horloge;
     }
 
@@ -102,6 +106,7 @@ public class RenaultAutoService {
             Double km = client.kilometrage();
             if (km == null || km <= 0) {
                 log.warn("Kilométrage Renault indisponible, nouvel essai au prochain passage");
+                synchro.echec(SourceSynchro.KILOMETRAGE, "Kilométrage indisponible chez Renault");
                 return false;
             }
             int valeur = (int) Math.round(km);
@@ -109,15 +114,18 @@ public class RenaultAutoService {
                     .mapToInt(ReleveKm::getKilometrage).max().orElse(0);
             if (valeur < dernier) {
                 log.warn("Kilométrage Renault ({}) inférieur au dernier relevé ({}) : ignoré", valeur, dernier);
+                synchro.echec(SourceSynchro.KILOMETRAGE, "Kilométrage Renault (" + valeur + " km) inférieur au dernier relevé : ignoré");
                 return false;
             }
             releveRepository.save(new ReleveKm(premier, valeur));
             log.info("Kilométrage relevé au {} : {} km (Renault)", premier, valeur);
+            synchro.succes(SourceSynchro.KILOMETRAGE, "Relevé du " + premier + " enregistré : " + valeur + " km");
             return true;
         } catch (DataIntegrityViolationException e) {
             return false;
         } catch (Exception e) {
             log.warn("Relevé du kilométrage Renault impossible ({}), nouvel essai au prochain passage", e.toString());
+            synchro.echec(SourceSynchro.KILOMETRAGE, "Relevé impossible : " + e.getMessage());
             return false;
         }
     }
@@ -137,33 +145,48 @@ public class RenaultAutoService {
             LocalDate aujourdhui = LocalDate.now(horloge);
             List<ReleveKm> releves = releveRepository.findAllByOrderByDateReleveAsc();
             if (releves.stream().anyMatch(r -> r.getDateReleve().equals(aujourdhui))) {
+                synchro.succes(SourceSynchro.KILOMETRAGE, "Kilométrage déjà relevé aujourd'hui");
                 return false;
             }
             if (releves.stream().noneMatch(r -> YearMonth.from(r.getDateReleve()).equals(YearMonth.from(aujourdhui)))) {
                 log.warn("Relevé hebdomadaire ignoré : aucun relevé en {} (celui du 1er manque, à saisir à la main)",
                         YearMonth.from(aujourdhui));
+                synchro.echec(SourceSynchro.KILOMETRAGE, "Aucun relevé ce mois-ci : le relevé du 1er est à saisir à la main");
                 return false;
             }
             Double km = client.kilometrage();
             if (km == null || km <= 0) {
                 log.warn("Kilométrage Renault indisponible, nouvel essai au prochain passage");
+                synchro.echec(SourceSynchro.KILOMETRAGE, "Kilométrage indisponible chez Renault");
                 return false;
             }
             int valeur = (int) Math.round(km);
             int dernier = releves.stream().mapToInt(ReleveKm::getKilometrage).max().orElse(0);
             if (valeur < dernier) {
                 log.warn("Kilométrage Renault ({}) inférieur au dernier relevé ({}) : ignoré", valeur, dernier);
+                synchro.echec(SourceSynchro.KILOMETRAGE, "Kilométrage Renault (" + valeur + " km) inférieur au dernier relevé : ignoré");
                 return false;
             }
             releveRepository.save(new ReleveKm(aujourdhui, valeur));
             log.info("Kilométrage relevé au {} : {} km (Renault, hebdomadaire)", aujourdhui, valeur);
+            synchro.succes(SourceSynchro.KILOMETRAGE, "Relevé enregistré : " + valeur + " km");
             return true;
         } catch (DataIntegrityViolationException e) {
             return false;
         } catch (Exception e) {
             log.warn("Relevé hebdomadaire du kilométrage Renault impossible ({}), nouvel essai la semaine suivante", e.toString());
+            synchro.echec(SourceSynchro.KILOMETRAGE, "Relevé impossible : " + e.getMessage());
             return false;
         }
+    }
+
+    /**
+     * Récupération forcée depuis l'écran : le relevé du 1er s'il manque (premiers jours du mois), sinon le relevé du jour.
+     *
+     * @return true si un relevé a été enregistré
+     */
+    public boolean actualiserKilometrage() {
+        return releverKilometrage() || releverKilometrageHebdo();
     }
 
     /** Pourcentage Renault (0 à 100) → fraction (0 à 1) ; null si absent ou hors bornes. */
@@ -204,9 +227,12 @@ public class RenaultAutoService {
                 ajoutees++;
                 log.info("Recharge importée : {} → {}, {} kWh (Renault)", debut, fin, r.getKwh());
             }
+            synchro.succes(SourceSynchro.RECHARGES, ajoutees == 0 ? "Aucune nouvelle recharge"
+                    : ajoutees + (ajoutees == 1 ? " recharge ajoutée" : " recharges ajoutées"));
             return ajoutees;
         } catch (Exception e) {
             log.warn("Import des recharges Renault impossible ({}), nouvel essai au prochain passage", e.toString());
+            synchro.echec(SourceSynchro.RECHARGES, "Import impossible : " + e.getMessage());
             return 0;
         }
     }

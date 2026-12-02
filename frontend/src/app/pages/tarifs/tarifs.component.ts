@@ -3,10 +3,11 @@ import { CurrencyPipe, DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ApiService, messageErreur } from '../../core/api.service';
 import { LieuPerso, PrixEssence, Tarif } from '../../core/models';
+import { SynchroComponent } from '../../shared/synchro.component';
 
 @Component({
   selector: 'app-tarifs',
-  imports: [FormsModule, CurrencyPipe, DatePipe],
+  imports: [FormsModule, CurrencyPipe, DatePipe, SynchroComponent],
   template: `
     <div class="toolbar">
       <h1>Tarifs de référence</h1>
@@ -20,6 +21,8 @@ import { LieuPerso, PrixEssence, Tarif } from '../../core/models';
       Un tarif « Auto » est relevé dans l'historique officiel des tarifs réglementés (EDF Bleu, HP/HC, TTC) de la CRE
       quand un nouveau tarif entre en vigueur, avec les heures creuses du tarif précédent ; un tarif déjà saisi n'est jamais modifié.
     </p>
+
+    <app-synchro source="TARIFS" (misAJour)="charger()" />
 
     @if (erreur()) {
       <div class="alert error">{{ erreur() }}</div>
@@ -89,6 +92,8 @@ import { LieuPerso, PrixEssence, Tarif } from '../../core/models';
       Un prix « Auto » est relevé chaque mois (moyenne des stations du département, open data des prix des carburants) ;
       la modification d'un prix le transforme en prix manuel, et un prix saisi pour un mois n'est jamais écrasé par le relevé automatique.
     </p>
+
+    <app-synchro source="ESSENCE" (misAJour)="chargerPrixEssence()" />
 
     @if (formEssence(); as e) {
       <form class="card" (ngSubmit)="enregistrerPrixEssence()">

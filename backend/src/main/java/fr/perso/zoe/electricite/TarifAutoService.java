@@ -1,8 +1,10 @@
 package fr.perso.zoe.electricite;
 
 import fr.perso.zoe.model.SourcePrix;
+import fr.perso.zoe.model.SourceSynchro;
 import fr.perso.zoe.model.Tarif;
 import fr.perso.zoe.repository.TarifRepository;
+import fr.perso.zoe.service.SynchroService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -34,18 +36,21 @@ public class TarifAutoService {
     private final TarifRepository repository;
     private final TarifCreClient client;
     private final ElectriciteProperties props;
+    private final SynchroService synchro;
     private final Clock horloge;
 
     @Autowired
     public TarifAutoService(TarifRepository repository, TarifCreClient client, ElectriciteProperties props,
-                            @Value("${zoe.timezone:Europe/Paris}") String zone) {
-        this(repository, client, props, Clock.system(ZoneId.of(zone)));
+                            SynchroService synchro, @Value("${zoe.timezone:Europe/Paris}") String zone) {
+        this(repository, client, props, synchro, Clock.system(ZoneId.of(zone)));
     }
 
-    TarifAutoService(TarifRepository repository, TarifCreClient client, ElectriciteProperties props, Clock horloge) {
+    TarifAutoService(TarifRepository repository, TarifCreClient client, ElectriciteProperties props,
+                    SynchroService synchro, Clock horloge) {
         this.repository = repository;
         this.client = client;
         this.props = props;
+        this.synchro = synchro;
         this.horloge = horloge;
     }
 
@@ -69,6 +74,7 @@ public class TarifAutoService {
             return client.tarifEnVigueur(LocalDate.now(horloge)).map(officiel -> {
                 Tarif dernier = existants.isEmpty() ? null : existants.get(existants.size() - 1);
                 if (dernier != null && !dernier.getDateEffet().isBefore(officiel.dateDebut())) {
+                    synchro.succes(SourceSynchro.TARIFS, "Tarifs à jour");
                     return false;
                 }
                 Tarif t = new Tarif();
@@ -81,12 +87,18 @@ public class TarifAutoService {
                 repository.save(t);
                 log.info("Tarif réglementé relevé au {} : HC {} / HP {} €/kWh TTC (heures creuses {} → {} reprises du tarif précédent)",
                         t.getDateEffet(), t.getPrixHc(), t.getPrixHp(), t.getHeureDebutHc(), t.getHeureFinHc());
+                synchro.succes(SourceSynchro.TARIFS, "Nouveau tarif relevé au " + t.getDateEffet());
                 return true;
-            }).orElse(false);
+            }).orElseGet(() -> {
+                synchro.echec(SourceSynchro.TARIFS, "Aucun tarif officiel trouvé");
+                return false;
+            });
         } catch (DataIntegrityViolationException e) {
+            synchro.succes(SourceSynchro.TARIFS, "Tarifs à jour");
             return false;
         } catch (Exception e) {
             log.warn("Relevé du tarif de l'électricité impossible ({}), nouvel essai au prochain passage", e.toString());
+            synchro.echec(SourceSynchro.TARIFS, "Relevé impossible : " + e.getMessage());
             return false;
         }
     }

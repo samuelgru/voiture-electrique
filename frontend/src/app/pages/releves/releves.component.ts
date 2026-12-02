@@ -4,10 +4,11 @@ import { FormsModule } from '@angular/forms';
 import { ApiService, messageErreur } from '../../core/api.service';
 import { AuthService } from '../../core/auth.service';
 import { ReleveKm } from '../../core/models';
+import { SynchroComponent } from '../../shared/synchro.component';
 
 @Component({
   selector: 'app-releves',
-  imports: [FormsModule, DatePipe, DecimalPipe],
+  imports: [FormsModule, DatePipe, DecimalPipe, SynchroComponent],
   template: `
     <div class="toolbar">
       <h1>Kilométrage</h1>
@@ -19,6 +20,8 @@ import { ReleveKm } from '../../core/models';
       Le compteur se relève au 1<sup>er</sup> de chaque mois : la synthèse en déduit les kilomètres mensuels.
       Le relevé le plus récent sert de « kilométrage actuel ».
     </p>
+
+    <app-synchro source="KILOMETRAGE" (misAJour)="charger()" />
 
     @if (erreur()) {
       <div class="alert error">{{ erreur() }}</div>

@@ -120,3 +120,14 @@ export interface ImportResult {
   parametres: boolean;
   avertissements: string[];
 }
+
+export type SourceSynchro = 'TARIFS' | 'ESSENCE' | 'KILOMETRAGE' | 'RECHARGES';
+
+export interface StatutSynchro {
+  source: SourceSynchro;
+  /** false si la récupération automatique est désactivée côté serveur */
+  actif: boolean;
+  derniereExecution: string | null;
+  succes: boolean | null;
+  message: string | null;
+}

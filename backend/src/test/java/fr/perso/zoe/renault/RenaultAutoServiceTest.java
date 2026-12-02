@@ -6,6 +6,7 @@ import fr.perso.zoe.model.ReleveKm;
 import fr.perso.zoe.renault.RenaultClient.ChargeRenault;
 import fr.perso.zoe.repository.RechargeRepository;
 import fr.perso.zoe.repository.ReleveKmRepository;
+import fr.perso.zoe.service.SynchroService;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
@@ -25,10 +26,11 @@ class RenaultAutoServiceTest {
     private final RenaultClient client = mock(RenaultClient.class);
     private final RechargeRepository recharges = mock(RechargeRepository.class);
     private final ReleveKmRepository releves = mock(ReleveKmRepository.class);
+    private final SynchroService synchro = mock(SynchroService.class);
     private final RenaultProperties props = new RenaultProperties(true, "http://x", 30);
 
     private RenaultAutoService service(String instant) {
-        return new RenaultAutoService(client, props, recharges, releves,
+        return new RenaultAutoService(client, props, recharges, releves, synchro,
                 Clock.fixed(Instant.parse(instant), ZoneId.of("Europe/Paris")));
     }
 
@@ -152,7 +154,7 @@ class RenaultAutoServiceTest {
     @Test
     void inactifNeFaitRien() {
         RenaultAutoService s = new RenaultAutoService(client, new RenaultProperties(false, "http://x", 30),
-                recharges, releves, Clock.systemUTC());
+                recharges, releves, synchro, Clock.systemUTC());
         assertThat(s.releverKilometrage()).isFalse();
         assertThat(s.importerRecharges()).isZero();
         verifyNoInteractions(client);
