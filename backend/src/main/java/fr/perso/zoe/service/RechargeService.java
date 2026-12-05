@@ -14,10 +14,14 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.time.Duration;
 import java.util.List;
 
 @Service
 public class RechargeService {
+
+    /** Au-delà, la saisie est presque sûrement une faute de frappe (jour ou mois erroné). */
+    static final Duration DUREE_MAX = Duration.ofHours(48);
 
     private final RechargeRepository repository;
     private final TarifRepository tarifRepository;
@@ -61,6 +65,10 @@ public class RechargeService {
     private void appliquer(Recharge r, RechargeRequest req) {
         if (req.fin().isBefore(req.debut())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "La fin doit être après le début");
+        }
+        if (Duration.between(req.debut(), req.fin()).compareTo(DUREE_MAX) > 0) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "La recharge dure plus de " + DUREE_MAX.toHours() + " h : vérifie les dates de début et de fin");
         }
         r.setLieu(req.lieu());
         if (req.lieu() == Lieu.AUTRE) {
