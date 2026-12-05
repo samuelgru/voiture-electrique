@@ -204,15 +204,18 @@ public class RenaultAutoService {
                     .sorted(Comparator.comparing(ChargeRenault::start))
                     .toList();
             ZoneId zone = horloge.getZone();
+            log.info("Recharges Renault : {} reçue(s) sur {} jours", recues.size(), props.joursOuDefaut());
             int ajoutees = 0;
             for (ChargeRenault c : recues) {
                 if (c.start() == null || c.end() == null || c.kwh() == null || c.kwh() <= 0
                         || c.end().isBefore(c.start())) {
+                    log.info("Recharge Renault ignorée (données incomplètes ou incohérentes) : {}", c);
                     continue;
                 }
                 LocalDateTime debut = LocalDateTime.ofInstant(c.start(), zone).withNano(0);
                 LocalDateTime fin = LocalDateTime.ofInstant(c.end(), zone).withNano(0);
                 if (rechargeRepository.existsByDebutLessThanEqualAndFinGreaterThanEqual(fin, debut)) {
+                    log.info("Recharge Renault ignorée (chevauche une recharge existante) : {} → {}, {} kWh", debut, fin, c.kwh());
                     continue;
                 }
                 Recharge r = new Recharge();
@@ -227,6 +230,7 @@ public class RenaultAutoService {
                 ajoutees++;
                 log.info("Recharge importée : {} → {}, {} kWh (Renault)", debut, fin, r.getKwh());
             }
+            log.info("Recharges Renault : {} ajoutée(s) sur {} reçue(s)", ajoutees, recues.size());
             synchro.succes(SourceSynchro.RECHARGES, ajoutees == 0 ? "Aucune nouvelle recharge"
                     : ajoutees + (ajoutees == 1 ? " recharge ajoutée" : " recharges ajoutées"));
             return ajoutees;
