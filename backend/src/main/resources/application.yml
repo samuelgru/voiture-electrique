@@ -51,22 +51,22 @@ zoe:
     url: https://data.economie.gouv.fr/api/explore/v2.1/catalog/datasets/prix-des-carburants-en-france-flux-instantane-v2/records
     stations-mini: 5
     # Tentative quotidienne à 6h30 ; n'écrit qu'une fois par mois (rien si le mois a déjà un prix)
-    cron: 0 30 6 * * *
+    cron: ${ESSENCE_CRON:0 30 6 * * *}
   electricite:
     # Relevé automatique des tarifs réglementés (Bleu HP/HC, TTC) depuis l'historique open data de la CRE
     actif: ${ELECTRICITE_AUTO:true}
     url: https://www.cre.fr/fileadmin/Documents/Open_data/Marches_de_detail/Option_HPHC.csv
     # Tentative quotidienne à 6h45 ; n'écrit que si un tarif plus récent que le dernier connu est en vigueur
-    cron: 0 45 6 * * *
+    cron: ${ELECTRICITE_CRON:0 45 6 * * *}
   renault:
     # Relevés depuis la Zoé via le sidecar MyRenault : kilométrage (1er du mois) et recharges terminées
     actif: ${RENAULT_AUTO:false}
     url: ${RENAULT_URL:}
     jours: 30
-    cron-km: 0 15 6 * * *
+    cron-km: ${RENAULT_CRON_KM:0 15 6 * * *}
     # Relevé hebdomadaire du kilométrage, le dimanche à 6h30 (en plus de celui du 1er du mois)
-    cron-km-hebdo: 0 30 6 * * SUN
-    cron-recharges: 0 0 10 * * *
+    cron-km-hebdo: ${RENAULT_CRON_KM_HEBDO:0 30 6 * * SUN}
+    cron-recharges: ${RENAULT_CRON_RECHARGES:0 0 10 * * *}
   securite:
     # Réseaux (CIDR, séparés par des virgules) connectés automatiquement en consultation ; vide = désactivé
     reseau-local: ${LOCAL_NETWORK:}

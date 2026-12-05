@@ -42,11 +42,17 @@ services:
       # Relevé mensuel automatique du prix du SP95-E10 (open data, moyenne du département) ; ESSENCE_AUTO=false pour désactiver
       ESSENCE_AUTO: ${ESSENCE_AUTO:-true}
       ESSENCE_DEPARTEMENT: ${ESSENCE_DEPARTEMENT:-35}
+      # Horaires des relevés (cron Spring à 6 champs : seconde minute heure jour mois jour-de-semaine)
+      ESSENCE_CRON: ${ESSENCE_CRON:-0 30 6 * * *}
       # Relevé automatique des tarifs réglementés d'électricité (CRE, Bleu HP/HC) ; ELECTRICITE_AUTO=false pour désactiver
       ELECTRICITE_AUTO: ${ELECTRICITE_AUTO:-true}
+      ELECTRICITE_CRON: ${ELECTRICITE_CRON:-0 45 6 * * *}
       # Relevés depuis la Zoé (kilométrage du 1er du mois, recharges) via le sidecar MyRenault
       RENAULT_AUTO: ${RENAULT_AUTO:-false}
       RENAULT_URL: http://renault-sidecar:8000
+      RENAULT_CRON_KM: ${RENAULT_CRON_KM:-0 15 6 * * *}
+      RENAULT_CRON_KM_HEBDO: ${RENAULT_CRON_KM_HEBDO:-0 30 6 * * SUN}
+      RENAULT_CRON_RECHARGES: ${RENAULT_CRON_RECHARGES:-0 0 10 * * *}
 
   # Passerelle vers MyRenault (kilométrage, recharges). Aucun port publié : seul le backend l'appelle.
   # Activer avec : docker compose --profile renault up -d (après avoir rempli RENAULT_* dans .env)
