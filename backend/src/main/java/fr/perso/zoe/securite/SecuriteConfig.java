@@ -67,7 +67,7 @@ public class SecuriteConfig {
                 .addFilterBefore(invite, AnonymousAuthenticationFilter.class)
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/actuator/health").permitAll()
-                        .requestMatchers("/api/tarifs/**", "/api/prix-essence/**", "/api/parametres/**", "/api/import/**", "/api/export/**").hasRole(ADMIN)
+                        .requestMatchers("/api/tarifs/**", "/api/prix-essence/**", "/api/import/**", "/api/export/**").hasRole(ADMIN)
                         // Lieux de recharge : lecture pour tous (formulaire de recharge), écriture admin
                         .requestMatchers(HttpMethod.POST, "/api/lieux/**").hasRole(ADMIN)
                         .requestMatchers(HttpMethod.PUT, "/api/lieux/**").hasRole(ADMIN)

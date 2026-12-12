@@ -57,7 +57,12 @@ export interface ReleveKm {
   kilometrage: number;
 }
 
-export interface Parametres {
+/** Un véhicule suivi : son identité, son contrat (facultatif) et ses réglages de comparaison avec l'essence. */
+export interface Vehicule {
+  id?: number;
+  nom: string;
+  /** Numéro de série (17 caractères), absent pour un non-administrateur. Sert aux relevés automatiques MyRenault. */
+  vin: string | null;
   /** Début du suivi (début du contrat de location, ou achat du véhicule). */
   contratDebut: string;
   /** Contrat facultatif : durée et kilométrage vont ensemble. */

@@ -20,7 +20,9 @@
     <div class="card">
       <h2>Gain vs essence</h2>
       <div class="stat" [ngClass]="s.gainTotal >= 0 ? 'positive' : 'negative'">{{ s.gainTotal | currency: 'EUR' }}</div>
-      <div class="stat-sub">soit {{ s.gainParMois | currency: 'EUR' }} par mois</div>
+      @if (s.gainParMois != null) {
+        <div class="stat-sub">soit {{ s.gainParMois | currency: 'EUR' }} par mois</div>
+      }
       <div class="kpi-list" style="margin-top: 12px">
         <span class="label">Électricité</span><span class="value">{{ s.coutElectricite | currency: 'EUR' }}</span>
         <span class="label">Essence (simulation)</span><span class="value">{{ s.coutEssence | currency: 'EUR' }}</span>
@@ -29,11 +31,16 @@
 
     <div class="card">
       <h2>Kilométrage</h2>
-      <div class="stat">{{ s.kmParcourus | number: '1.0-0' }} km</div>
-      <div class="stat-sub">
-        compteur {{ s.kmActuel | number: '1.0-0' }} km
-        @if (s.dateKmActuel) { au {{ s.dateKmActuel | date: 'dd/MM/yyyy' }} }
-      </div>
+      @if (s.kmParcourus != null) {
+        <div class="stat">{{ s.kmParcourus | number: '1.0-0' }} km</div>
+        <div class="stat-sub">
+          compteur {{ s.kmActuel | number: '1.0-0' }} km
+          @if (s.dateKmActuel) { au {{ s.dateKmActuel | date: 'dd/MM/yyyy' }} }
+        </div>
+      } @else {
+        <div class="stat">—</div>
+        <div class="stat-sub">aucun relevé du compteur</div>
+      }
       <div class="kpi-list" style="margin-top: 12px">
         <span class="label">Km de début</span><span class="value">{{ s.kmDebut | number: '1.0-0' }}</span>
         @if (s.contratDefini) {

@@ -1,11 +1,14 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, inject, signal } from '@angular/core';
+import { DatePipe, DecimalPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { firstValueFrom } from 'rxjs';
 import { ApiService, messageErreur } from '../../core/api.service';
-import { ImportResult, Parametres } from '../../core/models';
+import { ImportResult, Vehicule } from '../../core/models';
+import { VehiculeService } from '../../core/vehicule.service';
 
 @Component({
   selector: 'app-parametres',
-  imports: [FormsModule],
+  imports: [FormsModule, DatePipe, DecimalPipe],
   template: `
     <h1>Paramètres</h1>
 
@@ -16,28 +19,71 @@ import { ImportResult, Parametres } from '../../core/models';
       <div class="alert success">{{ message() }}</div>
     }
 
-    @if (params(); as p) {
+    <div class="card">
+      <div class="toolbar">
+        <h2>Véhicules</h2>
+        @if (!edition()) {
+          <button class="primary" (click)="ajouter()">+ Ajouter un véhicule</button>
+        }
+      </div>
+      <p class="muted">
+        Les véhicules du compte MyRenault sont ajoutés automatiquement (relevés du kilométrage et des recharges) :
+        il reste à compléter leur nom et leur contrat. Un véhicule sans VIN n'est pas relevé automatiquement.
+      </p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Nom</th><th>VIN</th><th>Suivi depuis</th><th>Contrat</th><th></th></tr>
+          </thead>
+          <tbody>
+            @for (v of vehicules.vehicules(); track v.id) {
+              <tr [class.current]="v.id === vehicules.courant()?.id">
+                <td>
+                  {{ v.nom }}
+                  @if (v.id === vehicules.courant()?.id) { <span class="badge">affiché</span> }
+                </td>
+                <td>{{ v.vin ?? '—' }}</td>
+                <td>{{ v.contratDebut | date: 'dd/MM/yyyy' }}</td>
+                <td>
+                  @if (v.contratKm != null) {
+                    {{ v.contratKm | number: '1.0-0' }} km sur {{ v.contratDureeAns }} an(s)
+                  } @else {
+                    Sans contrat
+                  }
+                </td>
+                <td><button class="icon" (click)="modifier(v)" title="Modifier">✎</button></td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    @if (edition(); as v) {
       <form class="card" (ngSubmit)="enregistrer()">
-        <h2>Suivi, contrat &amp; comparaison essence</h2>
+        <h2>{{ v.id ? 'Modifier ' + v.nom : 'Nouveau véhicule' }}</h2>
         <p class="muted">
           Le contrat est facultatif (véhicule acheté, par exemple) : sans durée ni kilométrage de contrat, seuls
           le suivi kilométrique, les coûts et la comparaison avec l'essence sont calculés. Le kilométrage et la
           durée vont ensemble, et la pénalité n'a de sens qu'avec eux.
         </p>
         <div class="form-grid">
-          <label>Début du suivi / du contrat <input type="date" name="debut" [(ngModel)]="p.contratDebut" required /></label>
-          <label>Compteur au début <input type="number" name="kmDebut" [(ngModel)]="p.kmDebut" min="0" required /></label>
-          <label>Durée du contrat (ans, facultatif) <input type="number" name="duree" [(ngModel)]="p.contratDureeAns" min="1" /></label>
-          <label>Kilométrage du contrat (facultatif) <input type="number" name="km" [(ngModel)]="p.contratKm" min="1" /></label>
+          <label>Nom <input type="text" name="nom" [(ngModel)]="v.nom" maxlength="100" required /></label>
+          <label>VIN (facultatif) <input type="text" name="vin" [(ngModel)]="v.vin" maxlength="17" placeholder="17 caractères" /></label>
+          <label>Début du suivi / du contrat <input type="date" name="debut" [(ngModel)]="v.contratDebut" required /></label>
+          <label>Compteur au début <input type="number" name="kmDebut" [(ngModel)]="v.kmDebut" min="0" required /></label>
+          <label>Durée du contrat (ans, facultatif) <input type="number" name="duree" [(ngModel)]="v.contratDureeAns" min="1" /></label>
+          <label>Kilométrage du contrat (facultatif) <input type="number" name="km" [(ngModel)]="v.contratKm" min="1" /></label>
           <label>
             Pénalité (€/km en trop)
-            <input type="number" name="pen" [(ngModel)]="p.penaliteParKm" step="0.0001" min="0"
-                   [disabled]="p.contratKm == null || p.contratDureeAns == null" />
+            <input type="number" name="pen" [(ngModel)]="v.penaliteParKm" step="0.0001" min="0"
+                   [disabled]="v.contratKm == null || v.contratDureeAns == null" />
           </label>
-          <label>Conso essence (L/100 km) <input type="number" name="conso" [(ngModel)]="p.consoEssenceL100" step="0.1" min="0" /></label>
+          <label>Conso essence (L/100 km) <input type="number" name="conso" [(ngModel)]="v.consoEssenceL100" step="0.1" min="0" /></label>
         </div>
         <div class="actions" style="margin-top: 14px">
           <button type="submit" class="primary">Enregistrer</button>
+          <button type="button" (click)="edition.set(null)">Annuler</button>
         </div>
       </form>
     }
@@ -45,7 +91,9 @@ import { ImportResult, Parametres } from '../../core/models';
     <div class="card">
       <h2>Export Excel</h2>
       <p class="muted">
-        Télécharge toutes les données (recharges, tarifs, relevés, paramètres) dans un fichier Excel
+        Télécharge les données du véhicule affiché
+        @if (vehicules.courant(); as c) { (<strong>{{ c.nom }}</strong>) }
+        — recharges, tarifs, relevés, paramètres — dans un fichier Excel
         au format de l'import : il peut être réimporté tel quel, et sert de modèle (voir l'onglet « Lisez-moi »).
       </p>
       <div class="actions">
@@ -62,9 +110,15 @@ import { ImportResult, Parametres } from '../../core/models';
         <code>electricite.xlsx</code> ou un fichier exporté ci-dessus.
         <strong>Toutes les recharges, tarifs et relevés existants sont remplacés.</strong>
       </p>
+      @if (plusieursVehicules()) {
+        <div class="alert error">
+          L'import n'est pas encore disponible avec plusieurs véhicules : il remplacerait aussi les tarifs, les prix de
+          l'essence et les lieux de recharge, communs à tous les véhicules.
+        </div>
+      }
       <div class="actions">
-        <input type="file" accept=".xlsx" (change)="choisir($event)" />
-        <button class="primary" [disabled]="!fichier() || enCours()" (click)="importer()">
+        <input type="file" accept=".xlsx" (change)="choisir($event)" [disabled]="plusieursVehicules()" />
+        <button class="primary" [disabled]="!fichier() || enCours() || plusieursVehicules()" (click)="importer()">
           {{ enCours() ? 'Import…' : 'Importer' }}
         </button>
       </div>
@@ -79,10 +133,11 @@ import { ImportResult, Parametres } from '../../core/models';
     </div>
   `,
 })
-export class ParametresComponent implements OnInit {
+export class ParametresComponent {
   private api = inject(ApiService);
+  vehicules = inject(VehiculeService);
 
-  params = signal<Parametres | null>(null);
+  edition = signal<Vehicule | null>(null);
   erreur = signal<string | null>(null);
   message = signal<string | null>(null);
   fichier = signal<File | null>(null);
@@ -90,30 +145,44 @@ export class ParametresComponent implements OnInit {
   exportEnCours = signal(false);
   resultat = signal<ImportResult | null>(null);
 
-  ngOnInit(): void {
-    this.charger();
+  plusieursVehicules(): boolean {
+    return this.vehicules.vehicules().length > 1;
   }
 
-  charger(): void {
-    this.api.parametres().subscribe({
-      next: (p) => this.params.set(p),
-      error: (e) => this.erreur.set(messageErreur(e)),
+  ajouter(): void {
+    this.message.set(null);
+    this.edition.set({
+      nom: '',
+      vin: null,
+      contratDebut: new Date().toISOString().slice(0, 10),
+      contratDureeAns: null,
+      contratKm: null,
+      kmDebut: 0,
+      penaliteParKm: null,
+      consoEssenceL100: 5,
     });
   }
 
-  enregistrer(): void {
-    const p = this.params();
-    if (!p) return;
+  modifier(v: Vehicule): void {
+    this.message.set(null);
+    this.edition.set({ ...v });
+  }
+
+  async enregistrer(): Promise<void> {
+    const v = this.edition();
+    if (!v) return;
     // Pas de forfait kilométrique : pas de pénalité (le serveur la refuserait)
-    if (p.contratKm == null || p.contratDureeAns == null) p.penaliteParKm = null;
-    this.api.enregistrerParametres(p).subscribe({
-      next: (r) => {
-        this.params.set(r);
-        this.erreur.set(null);
-        this.message.set('Paramètres enregistrés.');
-      },
-      error: (e) => this.erreur.set(messageErreur(e)),
-    });
+    if (v.contratKm == null || v.contratDureeAns == null) v.penaliteParKm = null;
+    try {
+      await firstValueFrom(v.id != null ? this.vehicules.modifier(v.id, v) : this.vehicules.creer(v));
+      // Le véhicule affiché ne change pas (le nouveau est dans le sélecteur) : l'écran garde son message
+      await this.vehicules.rafraichir();
+      this.edition.set(null);
+      this.erreur.set(null);
+      this.message.set(v.id != null ? 'Véhicule enregistré.' : 'Véhicule ajouté.');
+    } catch (e) {
+      this.erreur.set(messageErreur(e));
+    }
   }
 
   exporter(): void {
@@ -147,11 +216,11 @@ export class ParametresComponent implements OnInit {
     this.enCours.set(true);
     this.resultat.set(null);
     this.api.importer(f).subscribe({
-      next: (r) => {
+      next: async (r) => {
         this.enCours.set(false);
         this.erreur.set(null);
         this.resultat.set(r);
-        this.charger();
+        await this.vehicules.rafraichir(); // le contrat du véhicule a pu changer
       },
       error: (e) => {
         this.enCours.set(false);
