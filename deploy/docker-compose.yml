@@ -59,7 +59,8 @@ services:
       RENAULT_CRON_RECHARGES: ${RENAULT_CRON_RECHARGES:-0 0 10 * * *}
 
   # Passerelle vers MyRenault (kilométrage, recharges). Aucun port publié : seul le backend l'appelle.
-  # Identifiants à renseigner dans .env (RENAULT_EMAIL, RENAULT_PASSWORD, RENAULT_VIN facultatif).
+  # Identifiants à renseigner dans .env (RENAULT_EMAIL, RENAULT_PASSWORD). Tous les véhicules du compte sont suivis ;
+  # RENAULT_VIN (facultatif) les limite à certains VIN, séparés par des virgules.
   renault-sidecar:
     image: ghcr.io/samuelgru/zoe-renault-sidecar:2.11.0
     container_name: zoe-renault-sidecar

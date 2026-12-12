@@ -22,22 +22,35 @@ public class SynchroService {
         this.repository = repository;
     }
 
+    /** Source commune à tous les véhicules (tarifs, essence). */
     public void succes(SourceSynchro source, String message) {
-        enregistrer(source, true, message);
+        succes(source, Synchro.COMMUN, message);
     }
 
     public void echec(SourceSynchro source, String message) {
-        enregistrer(source, false, message);
+        echec(source, Synchro.COMMUN, message);
+    }
+
+    public void succes(SourceSynchro source, long vehiculeId, String message) {
+        enregistrer(source, vehiculeId, true, message);
+    }
+
+    public void echec(SourceSynchro source, long vehiculeId, String message) {
+        enregistrer(source, vehiculeId, false, message);
     }
 
     public Optional<Synchro> derniere(SourceSynchro source) {
-        return repository.findById(source);
+        return derniere(source, Synchro.COMMUN);
     }
 
-    private void enregistrer(SourceSynchro source, boolean succes, String message) {
+    public Optional<Synchro> derniere(SourceSynchro source, long vehiculeId) {
+        return repository.findById(new Synchro.Cle(source, vehiculeId));
+    }
+
+    private void enregistrer(SourceSynchro source, long vehiculeId, boolean succes, String message) {
         try {
             String m = message != null && message.length() > 300 ? message.substring(0, 300) : message;
-            repository.save(new Synchro(source, Instant.now(), succes, m));
+            repository.save(new Synchro(source, vehiculeId, Instant.now(), succes, m));
         } catch (Exception e) {
             // Le suivi ne doit jamais faire échouer une récupération
             log.warn("Mémorisation de la récupération {} impossible ({})", source, e.toString());

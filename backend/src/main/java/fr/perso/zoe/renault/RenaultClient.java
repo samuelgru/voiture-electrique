@@ -21,6 +21,11 @@ public class RenaultClient {
                                 @JsonProperty("start_level") Double niveauDebut,
                                 @JsonProperty("end_level") Double niveauFin) {}
 
+    /** Véhicule du compte MyRenault ; la marque et le modèle servent à nommer un véhicule découvert automatiquement. */
+    public record VehiculeRenault(String vin, String brand, String model) {}
+
+    record Vehicules(List<VehiculeRenault> vehicles) {}
+
     record Kilometrage(Double km) {}
 
     record Charges(List<ChargeRenault> charges) {}
@@ -45,15 +50,21 @@ public class RenaultClient {
         return f;
     }
 
-    /** Kilométrage actuel du compteur, ou null si indisponible. */
-    public Double kilometrage() {
-        Kilometrage k = client.get().uri("/mileage").retrieve().body(Kilometrage.class);
+    /** Véhicules du compte MyRenault (limités à RENAULT_VIN côté sidecar s'il est renseigné). */
+    public List<VehiculeRenault> vehicules() {
+        Vehicules v = client.get().uri("/vehicles").retrieve().body(Vehicules.class);
+        return v == null || v.vehicles() == null ? List.of() : v.vehicles();
+    }
+
+    /** Kilométrage actuel du compteur du véhicule (VIN), ou null si indisponible. */
+    public Double kilometrage(String vin) {
+        Kilometrage k = client.get().uri("/mileage?vin={vin}", vin).retrieve().body(Kilometrage.class);
         return k == null ? null : k.km();
     }
 
-    /** Recharges terminées sur les {@code jours} derniers jours (ordre non garanti). */
-    public List<ChargeRenault> recharges(int jours) {
-        Charges c = client.get().uri("/charges?days={j}", jours).retrieve().body(Charges.class);
+    /** Recharges terminées du véhicule (VIN) sur les {@code jours} derniers jours (ordre non garanti). */
+    public List<ChargeRenault> recharges(String vin, int jours) {
+        Charges c = client.get().uri("/charges?vin={vin}&days={j}", vin, jours).retrieve().body(Charges.class);
         return c == null || c.charges() == null ? List.of() : c.charges();
     }
 }
