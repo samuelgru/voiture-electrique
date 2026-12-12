@@ -57,12 +57,14 @@ public class SyntheseService {
         List<ReleveKm> releves = releveRepository.findAllByOrderByDateReleveAsc();
         List<RechargeDto> recharges = rechargeService.lister();
 
-        // --- Contrat
+        // --- Contrat : facultatif. Le suivi part toujours de la date et du kilométrage de début.
         LocalDate contratDebut = p.getContratDebut().withDayOfMonth(1);
-        LocalDate contratFin = contratDebut.plusYears(p.getContratDureeAns());
-        double kmParAn = (double) p.getContratKm() / p.getContratDureeAns();
-        double kmParMois = kmParAn / 12;
-        double kmParJour = kmParMois / 30;
+        boolean contratDefini = p.isContratDefini();
+        LocalDate contratFin = contratDefini ? contratDebut.plusYears(p.getContratDureeAns()) : null;
+        boolean contratTermine = contratDefini && !aujourdhui.isBefore(contratFin);
+        Double kmParAn = contratDefini ? (double) p.getContratKm() / p.getContratDureeAns() : null;
+        Double kmParMois = contratDefini ? kmParAn / 12 : null;
+        Double kmParJour = contratDefini ? kmParMois / 30 : null;
 
         // --- Relevés kilométriques
         ReleveKm dernier = releves.isEmpty() ? null : releves.get(releves.size() - 1);
@@ -82,18 +84,19 @@ public class SyntheseService {
             rechargesParMois.computeIfAbsent(YearMonth.from(r.debut()), k -> new ArrayList<>()).add(r);
         }
 
-        // --- Tableau mensuel : du début du contrat jusqu'au mois courant (borné à la fin du contrat)
+        // --- Tableau mensuel : du début du suivi jusqu'au mois courant. Le suivi continue après la fin
+        // du contrat (véhicule conservé) : seuls les calculs liés au forfait s'arrêtent.
         YearMonth premier = YearMonth.from(contratDebut);
         YearMonth courant = YearMonth.from(aujourdhui);
-        YearMonth dernierMoisContrat = YearMonth.from(contratFin).minusMonths(1);
-        YearMonth dernierMois = courant.isAfter(dernierMoisContrat) ? dernierMoisContrat : courant;
+        YearMonth premierMoisHorsContrat = contratDefini ? YearMonth.from(contratFin) : null;
 
         List<MoisDto> mois = new ArrayList<>();
         double sommeResteAFaire = 0;
         double sommeResteAFaireMoisClos = 0;
         double coutEssenceTotal = 0;
-        for (YearMonth m = premier; !m.isAfter(dernierMois); m = m.plusMonths(1)) {
+        for (YearMonth m = premier; !m.isAfter(courant); m = m.plusMonths(1)) {
             boolean enCours = m.equals(courant);
+            boolean horsContrat = contratDefini && !m.isBefore(premierMoisHorsContrat);
             Integer kmDebut = kmDebutMois.get(m);
             Integer kmFin = kmDebutMois.get(m.plusMonths(1));
             if (kmFin == null && dernier != null && !dernier.getDateReleve().isBefore(m.atDay(1))) {
@@ -104,10 +107,12 @@ public class SyntheseService {
             Double resteAFaire = null;
             Double kmJour = null;
             if (kmMensuel != null) {
-                resteAFaire = kmParMois - kmMensuel;
-                sommeResteAFaire += resteAFaire;
-                if (!enCours) {
-                    sommeResteAFaireMoisClos += resteAFaire;
+                if (contratDefini && !horsContrat) {
+                    resteAFaire = kmParMois - kmMensuel;
+                    sommeResteAFaire += resteAFaire;
+                    if (!enCours) {
+                        sommeResteAFaireMoisClos += resteAFaire;
+                    }
                 }
                 int jours = enCours ? aujourdhui.getDayOfMonth() : m.lengthOfMonth();
                 kmJour = jours > 0 ? (double) kmMensuel / jours : null;
@@ -126,19 +131,21 @@ public class SyntheseService {
                 gain = coutEssence - cout;
             }
 
-            mois.add(new MoisDto(m.atDay(1), enCours, kmDebut, kmMensuel, resteAFaire, kmJour, kwh, cout, rm.size(),
-                    prixEssence, coutEssence, gain));
+            mois.add(new MoisDto(m.atDay(1), enCours, horsContrat, kmDebut, kmMensuel, resteAFaire, kmJour, kwh, cout,
+                    rm.size(), prixEssence, coutEssence, gain));
         }
 
-        // --- Écart au contrat : positif = kilomètres en trop
-        double ecartMoisPrecedent = -sommeResteAFaireMoisClos;
-        double ecartMois = -sommeResteAFaire;
-        double penalite = Math.max(0, ecartMoisPrecedent) * p.getPenaliteParKm();
+        // --- Écart au contrat : positif = kilomètres en trop. Calculé sur les seuls mois du contrat,
+        // il est donc figé une fois le contrat terminé.
+        Double ecartMoisPrecedent = contratDefini ? -sommeResteAFaireMoisClos : null;
+        Double ecartMois = contratDefini ? -sommeResteAFaire : null;
+        Double penalite = (contratDefini && p.getPenaliteParKm() != null)
+                ? Math.max(0, ecartMoisPrecedent) * p.getPenaliteParKm() : null;
 
-        // --- Projection à la fin du contrat au rythme actuel
+        // --- Projection à la fin du contrat au rythme actuel (uniquement tant que le contrat est en cours)
         Double kmProjetes = null;
         Double ecartProjete = null;
-        if (kmParcourus != null && dernier != null) {
+        if (contratDefini && !contratTermine && kmParcourus != null && dernier != null) {
             long joursEcoules = ChronoUnit.DAYS.between(contratDebut, dernier.getDateReleve());
             long joursContrat = ChronoUnit.DAYS.between(contratDebut, contratFin);
             if (joursEcoules > 0) {
@@ -161,7 +168,8 @@ public class SyntheseService {
         Double gainParMois = nbMoisAvecKm > 0 ? gainTotal / nbMoisAvecKm : null;
 
         return new SyntheseDto(
-                contratDebut, contratFin, p.getContratDureeAns(), p.getContratKm(), kmParAn, kmParMois, kmParJour,
+                contratDebut, contratDefini, contratTermine, contratFin, p.getContratDureeAns(), p.getContratKm(),
+                kmParAn, kmParMois, kmParJour,
                 p.getKmDebut(), kmActuel, dernier != null ? dernier.getDateReleve() : null, kmParcourus,
                 (int) nbMoisAvecKm, ecartMoisPrecedent, ecartMois, p.getPenaliteParKm(), penalite,
                 kmProjetes, ecartProjete,

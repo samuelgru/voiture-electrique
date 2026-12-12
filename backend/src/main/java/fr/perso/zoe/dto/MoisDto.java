@@ -6,8 +6,11 @@ import java.time.LocalDate;
 public record MoisDto(
         LocalDate mois,
         boolean enCours,
+        /** Vrai pour un mois postérieur à la fin du contrat (véhicule conservé) : plus de forfait kilométrique. */
+        boolean horsContrat,
         Integer kmDebut,
         Integer kmMensuel,
+        /** Vide hors contrat, ou si aucun forfait kilométrique n'est défini. */
         Double resteAFaire,
         Double kmParJour,
         double kwh,
