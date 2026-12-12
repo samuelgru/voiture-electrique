@@ -180,11 +180,24 @@ public class ImportExcelService {
                 Double kmDebut = nombre(cellule(synthese, "F2"));
                 Double consoEssence = nombre(cellule(synthese, "I6"));
                 Double penalite = nombre(cellule(synthese, "L5"));
-                if (duree != null) p.setContratDureeAns(duree.intValue());
-                if (kmContrat != null) p.setContratKm(kmContrat.intValue());
+                // Le contrat est facultatif : des cellules vides (ou à 0) signifient « pas de contrat », et non
+                // « conserver l'ancienne valeur ». Il ne peut pas être partiel : on l'ignore alors, avec un avertissement.
+                boolean aDuree = duree != null && duree >= 1;
+                boolean aKm = kmContrat != null && kmContrat >= 1;
+                if (aDuree && aKm) {
+                    p.setContratDureeAns(duree.intValue());
+                    p.setContratKm(kmContrat.intValue());
+                    p.setPenaliteParKm(penalite != null && penalite >= 0 ? penalite : null);
+                } else {
+                    if (aDuree || aKm) {
+                        avertissements.add("Contrat incomplet (durée et kilométrage vont ensemble) : contrat ignoré");
+                    }
+                    p.setContratDureeAns(null);
+                    p.setContratKm(null);
+                    p.setPenaliteParKm(null);
+                }
                 if (kmDebut != null) p.setKmDebut(kmDebut.intValue());
                 if (consoEssence != null) p.setConsoEssenceL100(consoEssence);
-                if (penalite != null) p.setPenaliteParKm(penalite);
 
                 TreeMap<LocalDate, Integer> parDate = new TreeMap<>();
                 LocalDate premierMois = null;

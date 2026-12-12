@@ -255,6 +255,7 @@ public class ExportExcelService {
                 "Onglet « Synthèse » : paramètres aux cellules fixes, relevés kilométriques dès la ligne 12.",
                 "  B1 durée du contrat (ans)   A2 km du contrat   F2 compteur au début   F3 compteur actuel   F4 début du contrat (facultatif)",
                 "  L5 pénalité (€/km en trop)   I6 consommation essence (L/100 km)",
+                "  Le contrat est facultatif (véhicule acheté) : laisser B1, A2 et L5 vides. B1 et A2 vont ensemble ; L5 n'a de sens qu'avec eux.",
                 "  Relevés : A = date, C = kilométrage (un par mois suffit)."
         };
         for (int i = 0; i < lignes.length; i++) {

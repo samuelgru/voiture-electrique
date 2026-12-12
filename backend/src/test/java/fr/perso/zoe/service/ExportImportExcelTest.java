@@ -178,4 +178,74 @@ class ExportImportExcelTest {
         assertThat(lus.get(0).getDateEffet()).isEqualTo(LocalDate.of(2025, 9, 1));
         assertThat(lus.get(0).getPrixLitre()).isCloseTo(1.77, within(1e-9));
     }
+
+    /** Véhicule sans contrat : l'export laisse les cellules vides et l'import remet le contrat à vide. */
+    @Test
+    void sansContratLExportPuisLImportRemetLeContratAVide() throws Exception {
+        Parametres p = new Parametres();
+        p.setContratDebut(LocalDate.of(2025, 9, 1));
+        p.setKmDebut(16203);
+        p.setConsoEssenceL100(4.5);
+        byte[] fichier = ExportExcelService.ecrire(p, List.of(), List.of(),
+                List.of(new ReleveKm(LocalDate.of(2025, 9, 1), 16203)), List.of(), List.of());
+
+        // la cible avait un contrat : l'import doit l'effacer au lieu de conserver l'ancien
+        Parametres cible = new Parametres();
+        cible.setContratDureeAns(3);
+        cible.setContratKm(30000);
+        cible.setPenaliteParKm(0.0943);
+        ImportResultDto resultat = importer(fichier, cible);
+
+        assertThat(cible.getContratDureeAns()).isNull();
+        assertThat(cible.getContratKm()).isNull();
+        assertThat(cible.getPenaliteParKm()).isNull();
+        assertThat(cible.isContratDefini()).isFalse();
+        assertThat(cible.getKmDebut()).isEqualTo(16203);
+        assertThat(resultat.avertissements()).noneMatch(a -> a.contains("Contrat"));
+    }
+
+    @Test
+    void contratSansPenaliteRestitueLaPenaliteVide() throws Exception {
+        Parametres p = new Parametres();
+        p.setContratDebut(LocalDate.of(2025, 9, 1));
+        p.setContratDureeAns(3);
+        p.setContratKm(30000);
+        p.setKmDebut(16203);
+        p.setConsoEssenceL100(4.5);
+        byte[] fichier = ExportExcelService.ecrire(p, List.of(), List.of(),
+                List.of(new ReleveKm(LocalDate.of(2025, 9, 1), 16203)), List.of(), List.of());
+
+        Parametres cible = new Parametres();
+        cible.setPenaliteParKm(0.0943);
+        importer(fichier, cible);
+
+        assertThat(cible.isContratDefini()).isTrue();
+        assertThat(cible.getPenaliteParKm()).isNull();
+    }
+
+    @Test
+    void contratPartielDansLeFichierEstIgnoreAvecUnAvertissement() throws Exception {
+        Parametres p = new Parametres();
+        p.setContratDebut(LocalDate.of(2025, 9, 1));
+        p.setContratKm(30000); // durée absente
+        p.setKmDebut(16203);
+        p.setConsoEssenceL100(4.5);
+        byte[] fichier = ExportExcelService.ecrire(p, List.of(), List.of(),
+                List.of(new ReleveKm(LocalDate.of(2025, 9, 1), 16203)), List.of(), List.of());
+
+        Parametres cible = new Parametres();
+        ImportResultDto resultat = importer(fichier, cible);
+
+        assertThat(cible.isContratDefini()).isFalse();
+        assertThat(cible.getContratKm()).isNull();
+        assertThat(resultat.avertissements()).anyMatch(a -> a.contains("Contrat incomplet"));
+    }
+
+    private static ImportResultDto importer(byte[] fichier, Parametres cible) throws Exception {
+        ParametresService parametresService = mock(ParametresService.class);
+        org.mockito.Mockito.when(parametresService.get()).thenReturn(cible);
+        return new ImportExcelService(mock(RechargeRepository.class), mock(TarifRepository.class),
+                mock(ReleveKmRepository.class), mock(LieuPersoRepository.class), mock(PrixEssenceRepository.class),
+                parametresService, "Europe/Paris").importer(new ByteArrayInputStream(fichier));
+    }
 }
