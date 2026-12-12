@@ -248,4 +248,105 @@ class ExportImportExcelTest {
                 mock(ReleveKmRepository.class), mock(LieuPersoRepository.class), mock(PrixEssenceRepository.class),
                 vehiculeService, "Europe/Paris").importer(1L, new ByteArrayInputStream(fichier));
     }
+
+    // ---------------------------------------------------------------- plusieurs véhicules
+
+    private static Vehicule vehicule(long id, String nom) {
+        Vehicule v = new Vehicule();
+        v.setId(id);
+        v.setNom(nom);
+        v.setContratDebut(LocalDate.of(2025, 9, 1));
+        v.setKmDebut(0);
+        v.setConsoEssenceL100(5);
+        return v;
+    }
+
+    /** Fichier d'un véhicule avec une recharge au lieu « Borne du travail », un tarif, un prix de l'essence et un relevé. */
+    private static byte[] fichierAvecDonneesCommunes() throws Exception {
+        LieuPerso travail = new LieuPerso();
+        travail.setNom("Borne du travail");
+        travail.setPrixKwh(0.42);
+        return ExportExcelService.ecrire(vehicule(2, "Spring"),
+                List.of(dto(Lieu.AUTRE, LocalDateTime.of(2026, 3, 5, 12, 0), LocalDateTime.of(2026, 3, 5, 14, 0), null, null, 10, null)),
+                List.of(tarif(LocalDate.of(2025, 9, 1), 0.1635, 0.2081, LocalTime.of(22, 0), LocalTime.of(6, 0)),
+                        tarif(LocalDate.of(2026, 2, 1), 0.1579, 0.2065, LocalTime.of(22, 0), LocalTime.of(6, 0))),
+                List.of(new ReleveKm(2L, LocalDate.of(2025, 9, 1), 100)), List.of(travail),
+                List.of(new PrixEssence(LocalDate.of(2025, 9, 1), 1.85, SourcePrix.MANUEL),
+                        new PrixEssence(LocalDate.of(2026, 2, 1), 1.912, SourcePrix.MANUEL)));
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void avecPlusieursVehiculesLesDonneesCommunesSontCompleteesSansRemplacerLExistant() throws Exception {
+        RechargeRepository rechargeRepo = mock(RechargeRepository.class);
+        TarifRepository tarifRepo = mock(TarifRepository.class);
+        ReleveKmRepository releveRepo = mock(ReleveKmRepository.class);
+        LieuPersoRepository lieuRepo = mock(LieuPersoRepository.class);
+        PrixEssenceRepository essenceRepo = mock(PrixEssenceRepository.class);
+        VehiculeService vehiculeService = mock(VehiculeService.class);
+        org.mockito.Mockito.when(vehiculeService.lister()).thenReturn(List.of(vehicule(1, "Zoé"), vehicule(2, "Spring")));
+        org.mockito.Mockito.when(vehiculeService.get(2L)).thenReturn(vehicule(2, "Spring"));
+        // déjà en base : le lieu (à un autre prix), le tarif du 01/09/2025 (à un autre prix) et le prix de l'essence du 01/09/2025
+        LieuPerso lieuExistant = new LieuPerso();
+        lieuExistant.setNom("Borne du travail");
+        lieuExistant.setPrixKwh(0.30);
+        org.mockito.Mockito.when(lieuRepo.findAll()).thenReturn(List.of(lieuExistant));
+        Tarif tarifExistant = tarif(LocalDate.of(2025, 9, 1), 0.20, 0.25, LocalTime.of(22, 0), LocalTime.of(6, 0));
+        org.mockito.Mockito.when(tarifRepo.findAll()).thenReturn(List.of(tarifExistant));
+        org.mockito.Mockito.when(essenceRepo.findAll()).thenReturn(List.of(new PrixEssence(LocalDate.of(2025, 9, 1), 1.85, SourcePrix.AUTO)));
+
+        ImportResultDto resultat = new ImportExcelService(rechargeRepo, tarifRepo, releveRepo, lieuRepo, essenceRepo, vehiculeService, "Europe/Paris")
+                .importer(2L, new ByteArrayInputStream(fichierAvecDonneesCommunes()));
+
+        // jamais de remplacement des données communes
+        verify(tarifRepo, org.mockito.Mockito.never()).deleteAllInBatch();
+        verify(lieuRepo, org.mockito.Mockito.never()).deleteAllInBatch();
+        verify(essenceRepo, org.mockito.Mockito.never()).deleteAllInBatch();
+        // les données du véhicule 2 seulement
+        verify(rechargeRepo).supprimerDuVehicule(2L);
+        verify(releveRepo).supprimerDuVehicule(2L);
+
+        ArgumentCaptor<Iterable<Tarif>> tc = ArgumentCaptor.forClass(Iterable.class);
+        verify(tarifRepo).saveAll(tc.capture());
+        assertThat(List.copyOf((java.util.Collection<Tarif>) tc.getValue())).extracting(Tarif::getDateEffet)
+                .containsExactly(LocalDate.of(2026, 2, 1));           // seul le tarif manquant est ajouté
+        assertThat(resultat.tarifs()).isEqualTo(1);
+        ArgumentCaptor<Iterable<PrixEssence>> pc = ArgumentCaptor.forClass(Iterable.class);
+        verify(essenceRepo).saveAll(pc.capture());
+        assertThat(List.copyOf((java.util.Collection<PrixEssence>) pc.getValue())).extracting(PrixEssence::getDateEffet)
+                .containsExactly(LocalDate.of(2026, 2, 1));
+        ArgumentCaptor<Iterable<LieuPerso>> lc = ArgumentCaptor.forClass(Iterable.class);
+        verify(lieuRepo).saveAll(lc.capture());
+        assertThat(lc.getValue()).isEmpty();                              // le lieu existe déjà : rien à créer
+
+        // la recharge importée est rattachée au lieu existant, pas à un doublon
+        ArgumentCaptor<List<Recharge>> rc = ArgumentCaptor.forClass(List.class);
+        verify(rechargeRepo).saveAll(rc.capture());
+        assertThat(rc.getValue()).hasSize(1);
+        assertThat(rc.getValue().get(0).getVehiculeId()).isEqualTo(2L);
+        assertThat(rc.getValue().get(0).getLieuPerso()).isSameAs(lieuExistant);
+
+        assertThat(resultat.avertissements()).anyMatch(a -> a.contains("Plusieurs véhicules"));
+        assertThat(resultat.avertissements()).anyMatch(a -> a.contains("Borne du travail") && a.contains("ignoré"));
+        assertThat(resultat.avertissements()).anyMatch(a -> a.contains("tarif(s) du fichier existent déjà"));
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void avecPlusieursVehiculesUnNouveauLieuEstCree() throws Exception {
+        RechargeRepository rechargeRepo = mock(RechargeRepository.class);
+        LieuPersoRepository lieuRepo = mock(LieuPersoRepository.class);
+        VehiculeService vehiculeService = mock(VehiculeService.class);
+        org.mockito.Mockito.when(vehiculeService.lister()).thenReturn(List.of(vehicule(1, "Zoé"), vehicule(2, "Spring")));
+        org.mockito.Mockito.when(vehiculeService.get(2L)).thenReturn(vehicule(2, "Spring"));
+        org.mockito.Mockito.when(lieuRepo.findAll()).thenReturn(List.of());
+
+        new ImportExcelService(rechargeRepo, mock(TarifRepository.class), mock(ReleveKmRepository.class), lieuRepo,
+                mock(PrixEssenceRepository.class), vehiculeService, "Europe/Paris")
+                .importer(2L, new ByteArrayInputStream(fichierAvecDonneesCommunes()));
+
+        ArgumentCaptor<Iterable<LieuPerso>> lc = ArgumentCaptor.forClass(Iterable.class);
+        verify(lieuRepo).saveAll(lc.capture());
+        assertThat(lc.getValue()).extracting(LieuPerso::getNom).containsExactly("Borne du travail");
+    }
 }

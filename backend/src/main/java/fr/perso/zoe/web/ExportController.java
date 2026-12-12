@@ -13,6 +13,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.io.IOException;
+import java.text.Normalizer;
 import java.time.LocalDate;
 import java.time.ZoneId;
 
@@ -36,11 +37,19 @@ public class ExportController {
 
     @GetMapping
     public ResponseEntity<byte[]> exporter(@RequestParam(required = false) Long vehiculeId) throws IOException {
-        byte[] contenu = service.exporter(vehicules.resoudre(vehiculeId));
-        String nom = "zoe-" + LocalDate.now(zone) + ".xlsx";
+        Long id = vehicules.resoudre(vehiculeId);
+        byte[] contenu = service.exporter(id);
+        String nom = nomDeFichier(vehicules.get(id).getNom()) + "-" + LocalDate.now(zone) + ".xlsx";
         return ResponseEntity.ok()
                 .contentType(XLSX)
                 .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment().filename(nom).build().toString())
                 .body(contenu);
+    }
+
+    /** « Dacia Spring » → « dacia-spring » : sans accents ni caractères gênants dans un nom de fichier. */
+    static String nomDeFichier(String nomVehicule) {
+        String simple = Normalizer.normalize(nomVehicule == null ? "" : nomVehicule, Normalizer.Form.NFD)
+                .replaceAll("\\p{M}", "").toLowerCase().replaceAll("[^a-z0-9]+", "-").replaceAll("(^-+|-+$)", "");
+        return simple.isEmpty() ? "zoe" : simple;
     }
 }

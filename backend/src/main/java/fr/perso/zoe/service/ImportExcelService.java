@@ -59,12 +59,10 @@ public class ImportExcelService {
 
     @Transactional
     public ImportResultDto importer(Long vehiculeId, InputStream in) throws IOException {
-        // L'import remplace aussi les tarifs, prix de l'essence et lieux, communs à tous les véhicules :
-        // sans véhicule à choisir dans le fichier, il n'est sûr qu'avec un seul véhicule.
-        if (vehiculeService.lister().size() > 1) {
-            throw new IllegalArgumentException(
-                    "L'import Excel n'est pas encore disponible avec plusieurs véhicules (il remplacerait les tarifs et lieux communs)");
-        }
+        // Les recharges, relevés et paramètres du véhicule sont toujours remplacés. Les tarifs, prix de l'essence et lieux
+        // sont communs à tous les véhicules : remplacés s'il n'y en a qu'un (restauration complète), sinon seulement
+        // complétés, pour ne pas toucher au coût des recharges des autres véhicules.
+        boolean remplacerCommun = vehiculeService.lister().size() <= 1;
         List<String> avertissements = new ArrayList<>();
         try (Workbook wb = new XSSFWorkbook(in)) {
             Sheet zoe = feuille(wb, "zoe");
@@ -237,25 +235,102 @@ public class ImportExcelService {
                 avertissements.add("Onglet \"Synthèse\" absent : paramètres et relevés kilométriques non importés");
             }
 
-            // ---------- Remplacement des données
+            // ---------- Remplacement des données du véhicule
             rechargeRepository.supprimerDuVehicule(vehiculeId);
-            lieuRepository.deleteAllInBatch();
-            tarifRepository.deleteAllInBatch();
-            // Sans aucun prix dans le fichier, on conserve les prix existants (relevés automatiques compris)
-            if (!prixEssence.isEmpty()) {
-                prixEssenceRepository.deleteAllInBatch();
-            } else {
-                avertissements.add("Aucun prix de l'essence dans le fichier : prix existants conservés");
-            }
             releveRepository.supprimerDuVehicule(vehiculeId);
-            lieuRepository.saveAll(lieux.values());
+            int tarifsEcrits;
+            if (remplacerCommun) {
+                lieuRepository.deleteAllInBatch();
+                tarifRepository.deleteAllInBatch();
+                // Sans aucun prix dans le fichier, on conserve les prix existants (relevés automatiques compris)
+                if (!prixEssence.isEmpty()) {
+                    prixEssenceRepository.deleteAllInBatch();
+                } else {
+                    avertissements.add("Aucun prix de l'essence dans le fichier : prix existants conservés");
+                }
+                lieuRepository.saveAll(lieux.values());
+                tarifRepository.saveAll(tarifs.values());
+                prixEssenceRepository.saveAll(prixEssence.values());
+                tarifsEcrits = tarifs.size();
+            } else {
+                avertissements.add("Plusieurs véhicules : les tarifs, prix de l'essence et lieux du fichier sont ajoutés "
+                        + "sans remplacer l'existant (communs à tous les véhicules)");
+                tarifsEcrits = completerDonneesCommunes(lieux, recharges, tarifs, prixEssence, avertissements);
+            }
             rechargeRepository.saveAll(recharges);
-            tarifRepository.saveAll(tarifs.values());
-            prixEssenceRepository.saveAll(prixEssence.values());
             releveRepository.saveAll(releves);
 
-            return new ImportResultDto(recharges.size(), tarifs.size(), releves.size(), parametresImportes, avertissements);
+            return new ImportResultDto(recharges.size(), tarifsEcrits, releves.size(), parametresImportes, avertissements);
         }
+    }
+
+    /**
+     * Ajoute les lieux, tarifs et prix de l'essence du fichier qui n'existent pas encore, sans jamais modifier ni
+     * supprimer l'existant (ils servent aux recharges des autres véhicules). Les recharges importées sont rattachées
+     * aux lieux déjà présents quand le nom correspond. Les différences sont signalées.
+     *
+     * @return nombre de tarifs ajoutés
+     */
+    private int completerDonneesCommunes(Map<String, LieuPerso> lieux, List<Recharge> recharges,
+                                         TreeMap<LocalDate, Tarif> tarifs, TreeMap<LocalDate, PrixEssence> prixEssence,
+                                         List<String> avertissements) {
+        // Lieux : par nom
+        Map<String, LieuPerso> existants = new HashMap<>();
+        lieuRepository.findAll().forEach(l -> existants.put(normaliser(l.getNom()), l));
+        List<LieuPerso> nouveauxLieux = new ArrayList<>();
+        for (Map.Entry<String, LieuPerso> e : lieux.entrySet()) {
+            LieuPerso fichier = e.getValue();
+            LieuPerso existant = existants.get(e.getKey());
+            if (existant == null) {
+                nouveauxLieux.add(fichier);
+                continue;
+            }
+            if (Math.abs(existant.getPrixKwh() - fichier.getPrixKwh()) > 1e-9) {
+                avertissements.add("Lieu « " + existant.getNom() + " » déjà présent à " + existant.getPrixKwh()
+                        + " €/kWh : le prix du fichier (" + fichier.getPrixKwh() + ") est ignoré");
+            }
+            for (Recharge r : recharges) {
+                if (r.getLieuPerso() == fichier) r.setLieuPerso(existant);
+            }
+        }
+        lieuRepository.saveAll(nouveauxLieux);
+
+        // Tarifs : par date d'effet
+        Map<LocalDate, Tarif> tarifsExistants = new HashMap<>();
+        tarifRepository.findAll().forEach(t -> tarifsExistants.put(t.getDateEffet(), t));
+        List<Tarif> nouveauxTarifs = new ArrayList<>();
+        int tarifsDifferents = 0;
+        for (Tarif t : tarifs.values()) {
+            Tarif existant = tarifsExistants.get(t.getDateEffet());
+            if (existant == null) {
+                nouveauxTarifs.add(t);
+            } else if (Math.abs(existant.getPrixHc() - t.getPrixHc()) > 1e-9 || Math.abs(existant.getPrixHp() - t.getPrixHp()) > 1e-9) {
+                tarifsDifferents++;
+            }
+        }
+        tarifRepository.saveAll(nouveauxTarifs);
+        if (tarifsDifferents > 0) {
+            avertissements.add(tarifsDifferents + " tarif(s) du fichier existent déjà à la même date avec d'autres prix : conservés tels quels");
+        }
+
+        // Prix de l'essence : par date d'effet
+        Map<LocalDate, PrixEssence> essenceExistante = new HashMap<>();
+        prixEssenceRepository.findAll().forEach(p -> essenceExistante.put(p.getDateEffet(), p));
+        List<PrixEssence> nouveauxPrix = new ArrayList<>();
+        int prixDifferents = 0;
+        for (PrixEssence p : prixEssence.values()) {
+            PrixEssence existant = essenceExistante.get(p.getDateEffet());
+            if (existant == null) {
+                nouveauxPrix.add(p);
+            } else if (Math.abs(existant.getPrixLitre() - p.getPrixLitre()) > 1e-9) {
+                prixDifferents++;
+            }
+        }
+        prixEssenceRepository.saveAll(nouveauxPrix);
+        if (prixDifferents > 0) {
+            avertissements.add(prixDifferents + " prix de l'essence du fichier existent déjà à la même date avec une autre valeur : conservés tels quels");
+        }
+        return nouveauxTarifs.size();
     }
 
     /**

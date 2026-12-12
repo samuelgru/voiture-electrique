@@ -106,25 +106,27 @@ import { VehiculeService } from '../../core/vehicule.service';
     <div class="card">
       <h2>Import du fichier Excel</h2>
       <p class="muted">
-        Importe un fichier Excel (onglets « Zoe », « Prix Electricité » et « Synthèse ») : le classeur
+        Importe un fichier Excel (onglets « Zoe », « Prix Electricité » et « Synthèse ») pour le véhicule affiché
+        @if (vehicules.courant(); as c) { (<strong>{{ c.nom }}</strong>) } : le classeur
         <code>electricite.xlsx</code> ou un fichier exporté ci-dessus.
-        <strong>Toutes les recharges, tarifs et relevés existants sont remplacés.</strong>
+        <strong>Ses recharges, relevés et paramètres existants sont remplacés.</strong>
       </p>
       @if (plusieursVehicules()) {
-        <div class="alert error">
-          L'import n'est pas encore disponible avec plusieurs véhicules : il remplacerait aussi les tarifs, les prix de
-          l'essence et les lieux de recharge, communs à tous les véhicules.
-        </div>
+        <p class="muted">
+          Les tarifs, prix de l'essence et lieux de recharge sont communs à tous les véhicules : avec plusieurs
+          véhicules, ceux du fichier sont seulement ajoutés s'ils n'existent pas, sans jamais modifier ni supprimer
+          l'existant (les différences sont signalées après l'import).
+        </p>
       }
       <div class="actions">
-        <input type="file" accept=".xlsx" (change)="choisir($event)" [disabled]="plusieursVehicules()" />
-        <button class="primary" [disabled]="!fichier() || enCours() || plusieursVehicules()" (click)="importer()">
+        <input type="file" accept=".xlsx" (change)="choisir($event)" />
+        <button class="primary" [disabled]="!fichier() || enCours()" (click)="importer()">
           {{ enCours() ? 'Import…' : 'Importer' }}
         </button>
       </div>
       @if (resultat(); as r) {
         <div class="alert success" style="margin-top: 14px">
-          {{ r.recharges }} recharges, {{ r.tarifs }} tarifs et {{ r.releves }} relevés importés.
+          {{ r.recharges }} recharges, {{ r.tarifs }} tarifs {{ plusieursVehicules() ? 'ajoutés' : 'importés' }} et {{ r.releves }} relevés importés.
         </div>
         @for (a of r.avertissements; track a) {
           <div class="muted">⚠ {{ a }}</div>
@@ -144,6 +146,17 @@ export class ParametresComponent {
   enCours = signal(false);
   exportEnCours = signal(false);
   resultat = signal<ImportResult | null>(null);
+
+  /** « Dacia Spring » → « dacia-spring » : même règle que le serveur pour le nom du fichier exporté. */
+  private nomDeFichier(): string {
+    const simple = (this.vehicules.courant()?.nom ?? '')
+      .normalize('NFD')
+      .replace(/\p{M}/gu, '')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '');
+    return simple || 'zoe';
+  }
 
   plusieursVehicules(): boolean {
     return this.vehicules.vehicules().length > 1;
@@ -194,7 +207,7 @@ export class ParametresComponent {
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
-        a.download = `zoe-${new Date().toISOString().slice(0, 10)}.xlsx`;
+        a.download = `${this.nomDeFichier()}-${new Date().toISOString().slice(0, 10)}.xlsx`;
         a.click();
         URL.revokeObjectURL(url);
       },
@@ -212,7 +225,8 @@ export class ParametresComponent {
 
   importer(): void {
     const f = this.fichier();
-    if (!f || !confirm('Remplacer toutes les données par le contenu du fichier ?')) return;
+    const nom = this.vehicules.courant()?.nom ?? 'ce véhicule';
+    if (!f || !confirm(`Remplacer les recharges, relevés et paramètres de ${nom} par le contenu du fichier ?`)) return;
     this.enCours.set(true);
     this.resultat.set(null);
     this.api.importer(f).subscribe({
