@@ -102,6 +102,7 @@ th { text-align: left; color: var(--muted); font-weight: 600; font-size: 12px; t
 td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 tbody tr:hover { background: var(--bg); }
 tr.current { background: var(--primary-soft); }
+tr.hors-contrat td:first-child { color: var(--muted); }
 tfoot td { font-weight: 700; border-top: 2px solid var(--border); }
 
 .form-grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); align-items: end; }
@@ -139,6 +140,7 @@ button {
 .alert.success { background: color-mix(in srgb, var(--success) 12%, transparent); color: var(--success); }
 
 .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 12px; background: var(--primary-soft); color: var(--primary); }
+.badge.hors { background: transparent; border: 1px solid var(--border); color: var(--muted); }
 .badge.relai { background: color-mix(in srgb, var(--accent) 18%, transparent); color: var(--accent); }
 
 .toolbar { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }

@@ -67,15 +67,20 @@ export class SyntheseComponent implements OnInit, OnDestroy {
           labels,
           datasets: [
             { label: 'Km parcourus', data: s.mois.map((m) => m.kmMensuel), backgroundColor: primary, borderRadius: 4 },
-            {
-              label: 'Forfait mensuel',
-              type: 'line',
-              data: s.mois.map(() => s.kmParMois),
-              borderColor: accent,
-              borderDash: [6, 4],
-              pointRadius: 0,
-              borderWidth: 2,
-            },
+            // Le forfait n'existe que pendant le contrat : pas de ligne sans contrat, ni après sa fin
+            ...(s.contratDefini
+              ? [
+                  {
+                    label: 'Forfait mensuel',
+                    type: 'line' as const,
+                    data: s.mois.map((m) => (m.horsContrat ? null : s.kmParMois)),
+                    borderColor: accent,
+                    borderDash: [6, 4],
+                    pointRadius: 0,
+                    borderWidth: 2,
+                  },
+                ]
+              : []),
           ],
         },
         options: { locale: 'fr-FR', maintainAspectRatio: false, plugins: { legend: { position: 'bottom' } } },

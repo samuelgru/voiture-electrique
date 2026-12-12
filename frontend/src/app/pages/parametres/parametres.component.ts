@@ -18,13 +18,22 @@ import { ImportResult, Parametres } from '../../core/models';
 
     @if (params(); as p) {
       <form class="card" (ngSubmit)="enregistrer()">
-        <h2>Contrat de location &amp; comparaison essence</h2>
+        <h2>Suivi, contrat &amp; comparaison essence</h2>
+        <p class="muted">
+          Le contrat est facultatif (véhicule acheté, par exemple) : sans durée ni kilométrage de contrat, seuls
+          le suivi kilométrique, les coûts et la comparaison avec l'essence sont calculés. Le kilométrage et la
+          durée vont ensemble, et la pénalité n'a de sens qu'avec eux.
+        </p>
         <div class="form-grid">
-          <label>Début du contrat <input type="date" name="debut" [(ngModel)]="p.contratDebut" required /></label>
-          <label>Durée (ans) <input type="number" name="duree" [(ngModel)]="p.contratDureeAns" min="1" required /></label>
-          <label>Kilométrage du contrat <input type="number" name="km" [(ngModel)]="p.contratKm" min="0" required /></label>
+          <label>Début du suivi / du contrat <input type="date" name="debut" [(ngModel)]="p.contratDebut" required /></label>
           <label>Compteur au début <input type="number" name="kmDebut" [(ngModel)]="p.kmDebut" min="0" required /></label>
-          <label>Pénalité (€/km en trop) <input type="number" name="pen" [(ngModel)]="p.penaliteParKm" step="0.0001" min="0" /></label>
+          <label>Durée du contrat (ans, facultatif) <input type="number" name="duree" [(ngModel)]="p.contratDureeAns" min="1" /></label>
+          <label>Kilométrage du contrat (facultatif) <input type="number" name="km" [(ngModel)]="p.contratKm" min="1" /></label>
+          <label>
+            Pénalité (€/km en trop)
+            <input type="number" name="pen" [(ngModel)]="p.penaliteParKm" step="0.0001" min="0"
+                   [disabled]="p.contratKm == null || p.contratDureeAns == null" />
+          </label>
           <label>Conso essence (L/100 km) <input type="number" name="conso" [(ngModel)]="p.consoEssenceL100" step="0.1" min="0" /></label>
         </div>
         <div class="actions" style="margin-top: 14px">
@@ -95,6 +104,8 @@ export class ParametresComponent implements OnInit {
   enregistrer(): void {
     const p = this.params();
     if (!p) return;
+    // Pas de forfait kilométrique : pas de pénalité (le serveur la refuserait)
+    if (p.contratKm == null || p.contratDureeAns == null) p.penaliteParKm = null;
     this.api.enregistrerParametres(p).subscribe({
       next: (r) => {
         this.params.set(r);

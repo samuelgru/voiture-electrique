@@ -6,7 +6,12 @@
   <div class="toolbar">
     <h1>Synthèse</h1>
     <span class="muted">
-      Contrat du {{ s.contratDebut | date: 'dd/MM/yyyy' }} au {{ s.contratFin | date: 'dd/MM/yyyy' }}
+      @if (s.contratDefini) {
+        Contrat du {{ s.contratDebut | date: 'dd/MM/yyyy' }} au {{ s.contratFin | date: 'dd/MM/yyyy' }}
+        @if (s.contratTermine) { (terminé, véhicule conservé) }
+      } @else {
+        Suivi depuis le {{ s.contratDebut | date: 'dd/MM/yyyy' }}
+      }
       · bilan sur {{ s.nbMois }} mois
     </span>
   </div>
@@ -31,16 +36,27 @@
       </div>
       <div class="kpi-list" style="margin-top: 12px">
         <span class="label">Km de début</span><span class="value">{{ s.kmDebut | number: '1.0-0' }}</span>
-        <span class="label">Écart contrat (mois clos)</span>
-        <span class="value" [ngClass]="s.ecartContratMoisPrecedent > 0 ? 'negative' : 'positive'">
-          {{ s.ecartContratMoisPrecedent | number: '1.0-0' }} km
-        </span>
-        <span class="label">Écart contrat (mois en cours)</span>
-        <span class="value" [ngClass]="s.ecartContratMois > 0 ? 'negative' : 'positive'">
-          {{ s.ecartContratMois | number: '1.0-0' }} km
-        </span>
-        <span class="label">Pénalité ({{ s.penaliteParKm | currency: 'EUR' : 'symbol' : '1.4-4' }}/km)</span>
-        <span class="value">{{ s.penalite | currency: 'EUR' }}</span>
+        @if (s.contratDefini) {
+          @if (s.contratTermine) {
+            <span class="label">Écart final du contrat</span>
+            <span class="value" [ngClass]="(s.ecartContratMoisPrecedent ?? 0) > 0 ? 'negative' : 'positive'">
+              {{ s.ecartContratMoisPrecedent | number: '1.0-0' }} km
+            </span>
+          } @else {
+            <span class="label">Écart contrat (mois clos)</span>
+            <span class="value" [ngClass]="(s.ecartContratMoisPrecedent ?? 0) > 0 ? 'negative' : 'positive'">
+              {{ s.ecartContratMoisPrecedent | number: '1.0-0' }} km
+            </span>
+            <span class="label">Écart contrat (mois en cours)</span>
+            <span class="value" [ngClass]="(s.ecartContratMois ?? 0) > 0 ? 'negative' : 'positive'">
+              {{ s.ecartContratMois | number: '1.0-0' }} km
+            </span>
+          }
+          @if (s.penalite != null) {
+            <span class="label">Pénalité ({{ s.penaliteParKm | currency: 'EUR' : 'symbol' : '1.4-4' }}/km)</span>
+            <span class="value">{{ s.penalite | currency: 'EUR' }}</span>
+          }
+        }
         @if (s.kmProjetesFinContrat != null) {
           <span class="label">Projection fin de contrat</span>
           <span class="value" [ngClass]="(s.ecartProjeteFinContrat ?? 0) > 0 ? 'negative' : 'positive'">
@@ -63,16 +79,18 @@
       </div>
     </div>
 
-    <div class="card">
-      <h2>Contrat</h2>
-      <div class="stat">{{ s.contratKm | number: '1.0-0' }} km</div>
-      <div class="stat-sub">sur {{ s.contratDureeAns }} ans</div>
-      <div class="kpi-list" style="margin-top: 12px">
-        <span class="label">Km / an</span><span class="value">{{ s.kmParAn | number: '1.0-0' }}</span>
-        <span class="label">Km / mois</span><span class="value">{{ s.kmParMois | number: '1.0-0' }}</span>
-        <span class="label">Km / jour</span><span class="value">{{ s.kmParJour | number: '1.1-1' }}</span>
+    @if (s.contratDefini) {
+      <div class="card">
+        <h2>Contrat</h2>
+        <div class="stat">{{ s.contratKm | number: '1.0-0' }} km</div>
+        <div class="stat-sub">sur {{ s.contratDureeAns }} ans</div>
+        <div class="kpi-list" style="margin-top: 12px">
+          <span class="label">Km / an</span><span class="value">{{ s.kmParAn | number: '1.0-0' }}</span>
+          <span class="label">Km / mois</span><span class="value">{{ s.kmParMois | number: '1.0-0' }}</span>
+          <span class="label">Km / jour</span><span class="value">{{ s.kmParJour | number: '1.1-1' }}</span>
+        </div>
       </div>
-    </div>
+    }
   </div>
 
   <div class="grid">
@@ -95,7 +113,7 @@
             <th>Mois</th>
             <th class="num">Compteur</th>
             <th class="num">Km mensuel</th>
-            <th class="num">Reste à faire</th>
+            @if (s.contratDefini) { <th class="num">Reste à faire</th> }
             <th class="num">Km / jour</th>
             <th class="num">Recharges</th>
             <th class="num">kWh</th>
@@ -107,13 +125,19 @@
         </thead>
         <tbody>
           @for (m of s.mois; track m.mois) {
-            <tr [class.current]="m.enCours">
-              <td>{{ m.mois | date: 'MMMM yyyy' }} @if (m.enCours) { <span class="badge">en cours</span> }</td>
+            <tr [class.current]="m.enCours" [class.hors-contrat]="m.horsContrat">
+              <td>
+                {{ m.mois | date: 'MMMM yyyy' }}
+                @if (m.enCours) { <span class="badge">en cours</span> }
+                @if (m.horsContrat) { <span class="badge hors">hors contrat</span> }
+              </td>
               <td class="num">{{ m.kmDebut | number: '1.0-0' }}</td>
               <td class="num">{{ m.kmMensuel | number: '1.0-0' }}</td>
-              <td class="num" [ngClass]="(m.resteAFaire ?? 0) < 0 ? 'negative' : 'positive'">
-                {{ m.resteAFaire | number: '1.0-0' }}
-              </td>
+              @if (s.contratDefini) {
+                <td class="num" [ngClass]="(m.resteAFaire ?? 0) < 0 ? 'negative' : 'positive'">
+                  {{ m.resteAFaire | number: '1.0-0' }}
+                </td>
+              }
               <td class="num">{{ m.kmParJour | number: '1.1-1' }}</td>
               <td class="num">{{ m.nbRecharges }}</td>
               <td class="num">{{ m.kwh | number: '1.1-1' }}</td>
@@ -123,7 +147,7 @@
               <td class="num" [ngClass]="(m.gain ?? 0) >= 0 ? 'positive' : 'negative'">{{ m.gain | currency: 'EUR' }}</td>
             </tr>
           } @empty {
-            <tr><td colspan="11" class="muted">Aucune donnée.@if (auth.estAdmin()) { <a routerLink="/parametres">Importer le fichier Excel</a> }</td></tr>
+            <tr><td [attr.colspan]="s.contratDefini ? 11 : 10" class="muted">Aucune donnée.@if (auth.estAdmin()) { <a routerLink="/parametres">Importer le fichier Excel</a> }</td></tr>
           }
         </tbody>
         <tfoot>
@@ -131,7 +155,7 @@
             <td>Total</td>
             <td class="num">{{ s.kmActuel | number: '1.0-0' }}</td>
             <td class="num">{{ totalKm(s) | number: '1.0-0' }}</td>
-            <td class="num">{{ totalReste(s) | number: '1.0-0' }}</td>
+            @if (s.contratDefini) { <td class="num">{{ totalReste(s) | number: '1.0-0' }}</td> }
             <td></td>
             <td></td>
             <td class="num">{{ totalKwh(s) | number: '1.1-1' }}</td>

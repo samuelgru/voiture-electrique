@@ -58,17 +58,22 @@ export interface ReleveKm {
 }
 
 export interface Parametres {
+  /** Début du suivi (début du contrat de location, ou achat du véhicule). */
   contratDebut: string;
-  contratDureeAns: number;
-  contratKm: number;
+  /** Contrat facultatif : durée et kilométrage vont ensemble. */
+  contratDureeAns: number | null;
+  contratKm: number | null;
   kmDebut: number;
-  penaliteParKm: number;
+  /** Seulement avec un forfait kilométrique. */
+  penaliteParKm: number | null;
   consoEssenceL100: number;
 }
 
 export interface Mois {
   mois: string;
   enCours: boolean;
+  /** Mois postérieur à la fin du contrat : le véhicule est conservé, plus de forfait kilométrique. */
+  horsContrat: boolean;
   kmDebut: number | null;
   kmMensuel: number | null;
   resteAFaire: number | null;
@@ -83,21 +88,25 @@ export interface Mois {
 
 export interface Synthese {
   contratDebut: string;
-  contratFin: string;
-  contratDureeAns: number;
-  contratKm: number;
-  kmParAn: number;
-  kmParMois: number;
-  kmParJour: number;
+  /** Forfait kilométrique renseigné (kilométrage et durée). */
+  contratDefini: boolean;
+  /** Date du jour postérieure à la fin du contrat. */
+  contratTermine: boolean;
+  contratFin: string | null;
+  contratDureeAns: number | null;
+  contratKm: number | null;
+  kmParAn: number | null;
+  kmParMois: number | null;
+  kmParJour: number | null;
   kmDebut: number;
   kmActuel: number | null;
   dateKmActuel: string | null;
   kmParcourus: number | null;
   nbMois: number;
-  ecartContratMoisPrecedent: number;
-  ecartContratMois: number;
-  penaliteParKm: number;
-  penalite: number;
+  ecartContratMoisPrecedent: number | null;
+  ecartContratMois: number | null;
+  penaliteParKm: number | null;
+  penalite: number | null;
   kmProjetesFinContrat: number | null;
   ecartProjeteFinContrat: number | null;
   kwhTotal: number;
