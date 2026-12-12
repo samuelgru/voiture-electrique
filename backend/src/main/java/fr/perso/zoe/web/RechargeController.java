@@ -3,6 +3,7 @@ package fr.perso.zoe.web;
 import fr.perso.zoe.dto.RechargeDto;
 import fr.perso.zoe.dto.RechargeRequest;
 import fr.perso.zoe.service.RechargeService;
+import fr.perso.zoe.service.VehiculeService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
@@ -14,20 +15,23 @@ import java.util.List;
 public class RechargeController {
 
     private final RechargeService service;
+    private final VehiculeService vehicules;
 
-    public RechargeController(RechargeService service) {
+    public RechargeController(RechargeService service, VehiculeService vehicules) {
         this.service = service;
+        this.vehicules = vehicules;
     }
 
+    /** Sans {@code vehiculeId}, le véhicule par défaut. */
     @GetMapping
-    public List<RechargeDto> lister() {
-        return service.lister();
+    public List<RechargeDto> lister(@RequestParam(required = false) Long vehiculeId) {
+        return service.lister(vehicules.resoudre(vehiculeId));
     }
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public RechargeDto creer(@Valid @RequestBody RechargeRequest req) {
-        return service.creer(req);
+    public RechargeDto creer(@RequestParam(required = false) Long vehiculeId, @Valid @RequestBody RechargeRequest req) {
+        return service.creer(vehicules.resoudre(vehiculeId), req);
     }
 
     @PutMapping("/{id}")

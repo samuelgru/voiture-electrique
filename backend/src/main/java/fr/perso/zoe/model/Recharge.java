@@ -12,6 +12,9 @@ public class Recharge {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    @Column(name = "vehicule_id", nullable = false)
+    private Long vehiculeId;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
     private Lieu lieu = Lieu.MAISON;
@@ -43,6 +46,8 @@ public class Recharge {
 
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
+    public Long getVehiculeId() { return vehiculeId; }
+    public void setVehiculeId(Long vehiculeId) { this.vehiculeId = vehiculeId; }
     public Lieu getLieu() { return lieu; }
     public void setLieu(Lieu lieu) { this.lieu = lieu; }
     public LieuPerso getLieuPerso() { return lieuPerso; }

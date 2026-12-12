@@ -33,7 +33,7 @@ class RechargeServiceTest {
     void refuseUneRechargeDeTrente_jours_faute_de_frappe_sur_le_mois() {
         // fin saisie le 30/12 au lieu du 30/11
         var req = requete(LocalDateTime.of(2026, 11, 29, 22, 30), LocalDateTime.of(2026, 12, 30, 6, 15));
-        assertThatThrownBy(() -> service.creer(req))
+        assertThatThrownBy(() -> service.creer(1L, req))
                 .isInstanceOf(ResponseStatusException.class)
                 .hasMessageContaining("plus de 48 h");
         verify(repository, never()).save(any());
@@ -42,13 +42,13 @@ class RechargeServiceTest {
     @Test
     void refuseUneFinAvantLeDebut() {
         var req = requete(LocalDateTime.of(2026, 11, 30, 6, 15), LocalDateTime.of(2026, 11, 29, 22, 30));
-        assertThatThrownBy(() -> service.creer(req)).isInstanceOf(ResponseStatusException.class);
+        assertThatThrownBy(() -> service.creer(1L, req)).isInstanceOf(ResponseStatusException.class);
     }
 
     @Test
     void accepteUneRechargeDeNuit() {
         when(repository.save(any(Recharge.class))).thenAnswer(i -> i.getArgument(0));
         var req = requete(LocalDateTime.of(2026, 11, 29, 22, 30), LocalDateTime.of(2026, 11, 30, 6, 15));
-        assertThat(service.creer(req).kwh()).isEqualTo(23.65);
+        assertThat(service.creer(1L, req).kwh()).isEqualTo(23.65);
     }
 }

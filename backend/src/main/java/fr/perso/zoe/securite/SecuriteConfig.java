@@ -72,6 +72,9 @@ public class SecuriteConfig {
                         .requestMatchers(HttpMethod.POST, "/api/lieux/**").hasRole(ADMIN)
                         .requestMatchers(HttpMethod.PUT, "/api/lieux/**").hasRole(ADMIN)
                         .requestMatchers(HttpMethod.DELETE, "/api/lieux/**").hasRole(ADMIN)
+                        .requestMatchers(HttpMethod.POST, "/api/vehicules/**").hasRole(ADMIN)
+                        .requestMatchers(HttpMethod.PUT, "/api/vehicules/**").hasRole(ADMIN)
+                        .requestMatchers(HttpMethod.DELETE, "/api/vehicules/**").hasRole(ADMIN)
                         // Récupération forcée des tarifs et du prix de l'essence : admin, comme les écrans concernés
                         .requestMatchers(HttpMethod.POST, "/api/synchro/TARIFS", "/api/synchro/ESSENCE").hasRole(ADMIN)
                         .requestMatchers(HttpMethod.GET, "/api/**").hasAnyRole(ADMIN, USER, INVITE)

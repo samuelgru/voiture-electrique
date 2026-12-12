@@ -1,6 +1,7 @@
 package fr.perso.zoe.web;
 
 import fr.perso.zoe.service.ExportExcelService;
+import fr.perso.zoe.service.VehiculeService;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
@@ -8,6 +9,7 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.io.IOException;
@@ -22,16 +24,19 @@ public class ExportController {
             MediaType.parseMediaType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
 
     private final ExportExcelService service;
+    private final VehiculeService vehicules;
     private final ZoneId zone;
 
-    public ExportController(ExportExcelService service, @Value("${zoe.timezone:Europe/Paris}") String zone) {
+    public ExportController(ExportExcelService service, VehiculeService vehicules,
+                            @Value("${zoe.timezone:Europe/Paris}") String zone) {
         this.service = service;
+        this.vehicules = vehicules;
         this.zone = ZoneId.of(zone);
     }
 
     @GetMapping
-    public ResponseEntity<byte[]> exporter() throws IOException {
-        byte[] contenu = service.exporter();
+    public ResponseEntity<byte[]> exporter(@RequestParam(required = false) Long vehiculeId) throws IOException {
+        byte[] contenu = service.exporter(vehicules.resoudre(vehiculeId));
         String nom = "zoe-" + LocalDate.now(zone) + ".xlsx";
         return ResponseEntity.ok()
                 .contentType(XLSX)

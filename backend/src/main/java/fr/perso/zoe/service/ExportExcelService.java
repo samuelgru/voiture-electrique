@@ -2,10 +2,10 @@ package fr.perso.zoe.service;
 
 import fr.perso.zoe.dto.RechargeDto;
 import fr.perso.zoe.model.LieuPerso;
-import fr.perso.zoe.model.Parametres;
 import fr.perso.zoe.model.PrixEssence;
 import fr.perso.zoe.model.ReleveKm;
 import fr.perso.zoe.model.Tarif;
+import fr.perso.zoe.model.Vehicule;
 import fr.perso.zoe.repository.LieuPersoRepository;
 import fr.perso.zoe.repository.PrixEssenceRepository;
 import fr.perso.zoe.repository.ReleveKmRepository;
@@ -30,35 +30,35 @@ import java.util.List;
 @Service
 public class ExportExcelService {
 
-    private final ParametresService parametresService;
+    private final VehiculeService vehiculeService;
     private final RechargeService rechargeService;
     private final TarifRepository tarifRepository;
     private final ReleveKmRepository releveRepository;
     private final LieuPersoRepository lieuRepository;
     private final PrixEssenceRepository prixEssenceRepository;
 
-    public ExportExcelService(ParametresService parametresService, RechargeService rechargeService,
+    public ExportExcelService(VehiculeService vehiculeService, RechargeService rechargeService,
                               TarifRepository tarifRepository, ReleveKmRepository releveRepository,
                               LieuPersoRepository lieuRepository, PrixEssenceRepository prixEssenceRepository) {
         this.lieuRepository = lieuRepository;
         this.prixEssenceRepository = prixEssenceRepository;
-        this.parametresService = parametresService;
+        this.vehiculeService = vehiculeService;
         this.rechargeService = rechargeService;
         this.tarifRepository = tarifRepository;
         this.releveRepository = releveRepository;
     }
 
     @Transactional(readOnly = true)
-    public byte[] exporter() throws IOException {
-        return ecrire(parametresService.get(),
-                rechargeService.lister(),
+    public byte[] exporter(Long vehiculeId) throws IOException {
+        return ecrire(vehiculeService.get(vehiculeId),
+                rechargeService.lister(vehiculeId),
                 tarifRepository.findAllByOrderByDateEffetAsc(),
-                releveRepository.findAllByOrderByDateReleveAsc(),
+                releveRepository.findAllByVehiculeIdOrderByDateReleveAsc(vehiculeId),
                 lieuRepository.findAllByOrderByNomAsc(),
                 prixEssenceRepository.findAllByOrderByDateEffetAsc());
     }
 
-    static byte[] ecrire(Parametres p, List<RechargeDto> recharges, List<Tarif> tarifs, List<ReleveKm> releves,
+    static byte[] ecrire(Vehicule p, List<RechargeDto> recharges, List<Tarif> tarifs, List<ReleveKm> releves,
                          List<LieuPerso> lieux, List<PrixEssence> prixEssence)
             throws IOException {
         try (Workbook wb = new XSSFWorkbook(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
@@ -76,7 +76,7 @@ public class ExportExcelService {
 
     // ---------------------------------------------------------------- onglets
 
-    private static void synthese(Workbook wb, Styles st, Parametres p, List<ReleveKm> releves) {
+    private static void synthese(Workbook wb, Styles st, Vehicule p, List<ReleveKm> releves) {
         Sheet s = wb.createSheet("Synthèse");
         texte(s, "A1", "Contrat", st.entete);
         nombre(s, "B1", p.getContratDureeAns(), null);

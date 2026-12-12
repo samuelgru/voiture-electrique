@@ -8,6 +8,7 @@ import fr.perso.zoe.renault.RenaultClient.ChargeRenault;
 import fr.perso.zoe.repository.RechargeRepository;
 import fr.perso.zoe.repository.ReleveKmRepository;
 import fr.perso.zoe.service.SynchroService;
+import fr.perso.zoe.service.VehiculeService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -47,22 +48,24 @@ public class RenaultAutoService {
     private final RenaultProperties props;
     private final RechargeRepository rechargeRepository;
     private final ReleveKmRepository releveRepository;
+    private final VehiculeService vehicules;
     private final SynchroService synchro;
     private final Clock horloge;
 
     @Autowired
     public RenaultAutoService(RenaultClient client, RenaultProperties props, RechargeRepository rechargeRepository,
-                              ReleveKmRepository releveRepository, SynchroService synchro,
+                              ReleveKmRepository releveRepository, VehiculeService vehicules, SynchroService synchro,
                               @Value("${zoe.timezone:Europe/Paris}") String zone) {
-        this(client, props, rechargeRepository, releveRepository, synchro, Clock.system(ZoneId.of(zone)));
+        this(client, props, rechargeRepository, releveRepository, vehicules, synchro, Clock.system(ZoneId.of(zone)));
     }
 
     RenaultAutoService(RenaultClient client, RenaultProperties props, RechargeRepository rechargeRepository,
-                       ReleveKmRepository releveRepository, SynchroService synchro, Clock horloge) {
+                       ReleveKmRepository releveRepository, VehiculeService vehicules, SynchroService synchro, Clock horloge) {
         this.client = client;
         this.props = props;
         this.rechargeRepository = rechargeRepository;
         this.releveRepository = releveRepository;
+        this.vehicules = vehicules;
         this.synchro = synchro;
         this.horloge = horloge;
     }
@@ -94,12 +97,14 @@ public class RenaultAutoService {
             return false;
         }
         try {
+            // En attendant la découverte des véhicules du compte MyRenault : le véhicule par défaut
+            Long vehiculeId = vehicules.parDefaut().getId();
             LocalDate aujourdhui = LocalDate.now(horloge);
             LocalDate premier = aujourdhui.withDayOfMonth(1);
             if (aujourdhui.getDayOfMonth() > DERNIER_JOUR_RELEVE) {
                 return false;
             }
-            List<ReleveKm> releves = releveRepository.findAllByOrderByDateReleveAsc();
+            List<ReleveKm> releves = releveRepository.findAllByVehiculeIdOrderByDateReleveAsc(vehiculeId);
             if (releves.stream().anyMatch(r -> r.getDateReleve().equals(premier))) {
                 return false;
             }
@@ -117,7 +122,7 @@ public class RenaultAutoService {
                 synchro.echec(SourceSynchro.KILOMETRAGE, "Kilométrage Renault (" + valeur + " km) inférieur au dernier relevé : ignoré");
                 return false;
             }
-            releveRepository.save(new ReleveKm(premier, valeur));
+            releveRepository.save(new ReleveKm(vehiculeId, premier, valeur));
             log.info("Kilométrage relevé au {} : {} km (Renault)", premier, valeur);
             synchro.succes(SourceSynchro.KILOMETRAGE, "Relevé du " + premier + " enregistré : " + valeur + " km");
             return true;
@@ -142,8 +147,10 @@ public class RenaultAutoService {
             return false;
         }
         try {
+            // En attendant la découverte des véhicules du compte MyRenault : le véhicule par défaut
+            Long vehiculeId = vehicules.parDefaut().getId();
             LocalDate aujourdhui = LocalDate.now(horloge);
-            List<ReleveKm> releves = releveRepository.findAllByOrderByDateReleveAsc();
+            List<ReleveKm> releves = releveRepository.findAllByVehiculeIdOrderByDateReleveAsc(vehiculeId);
             if (releves.stream().anyMatch(r -> r.getDateReleve().equals(aujourdhui))) {
                 synchro.succes(SourceSynchro.KILOMETRAGE, "Kilométrage déjà relevé aujourd'hui");
                 return false;
@@ -167,7 +174,7 @@ public class RenaultAutoService {
                 synchro.echec(SourceSynchro.KILOMETRAGE, "Kilométrage Renault (" + valeur + " km) inférieur au dernier relevé : ignoré");
                 return false;
             }
-            releveRepository.save(new ReleveKm(aujourdhui, valeur));
+            releveRepository.save(new ReleveKm(vehiculeId, aujourdhui, valeur));
             log.info("Kilométrage relevé au {} : {} km (Renault, hebdomadaire)", aujourdhui, valeur);
             synchro.succes(SourceSynchro.KILOMETRAGE, "Relevé enregistré : " + valeur + " km");
             return true;
@@ -200,6 +207,8 @@ public class RenaultAutoService {
             return 0;
         }
         try {
+            // En attendant la découverte des véhicules du compte MyRenault : le véhicule par défaut
+            Long vehiculeId = vehicules.parDefaut().getId();
             List<ChargeRenault> recues = client.recharges(props.joursOuDefaut()).stream()
                     .sorted(Comparator.comparing(ChargeRenault::start))
                     .toList();
@@ -214,11 +223,12 @@ public class RenaultAutoService {
                 }
                 LocalDateTime debut = LocalDateTime.ofInstant(c.start(), zone).withNano(0);
                 LocalDateTime fin = LocalDateTime.ofInstant(c.end(), zone).withNano(0);
-                if (rechargeRepository.existsByDebutLessThanEqualAndFinGreaterThanEqual(fin, debut)) {
+                if (rechargeRepository.existsByVehiculeIdAndDebutLessThanEqualAndFinGreaterThanEqual(vehiculeId, fin, debut)) {
                     log.info("Recharge Renault ignorée (chevauche une recharge existante) : {} → {}, {} kWh", debut, fin, c.kwh());
                     continue;
                 }
                 Recharge r = new Recharge();
+                r.setVehiculeId(vehiculeId);
                 r.setLieu(Lieu.MAISON);
                 r.setDebut(debut);
                 r.setFin(fin);

@@ -37,14 +37,15 @@ public class RechargeService {
     }
 
     @Transactional(readOnly = true)
-    public List<RechargeDto> lister() {
+    public List<RechargeDto> lister(Long vehiculeId) {
         List<Tarif> tarifs = tarifRepository.findAllByOrderByDateEffetAsc();
-        return repository.findAllByOrderByDebutDesc().stream().map(r -> calcul.calculer(r, tarifs)).toList();
+        return repository.findAllByVehiculeIdOrderByDebutDesc(vehiculeId).stream().map(r -> calcul.calculer(r, tarifs)).toList();
     }
 
     @Transactional
-    public RechargeDto creer(RechargeRequest req) {
+    public RechargeDto creer(Long vehiculeId, RechargeRequest req) {
         Recharge r = new Recharge();
+        r.setVehiculeId(vehiculeId);
         appliquer(r, req);
         return calcul.calculer(repository.save(r), tarifRepository.findAllByOrderByDateEffetAsc());
     }

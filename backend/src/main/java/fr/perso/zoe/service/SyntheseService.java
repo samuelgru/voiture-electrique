@@ -3,7 +3,7 @@ package fr.perso.zoe.service;
 import fr.perso.zoe.dto.MoisDto;
 import fr.perso.zoe.dto.RechargeDto;
 import fr.perso.zoe.dto.SyntheseDto;
-import fr.perso.zoe.model.Parametres;
+import fr.perso.zoe.model.Vehicule;
 import fr.perso.zoe.model.PrixEssence;
 import fr.perso.zoe.model.ReleveKm;
 import fr.perso.zoe.model.Tarif;
@@ -24,7 +24,7 @@ import java.util.*;
 @Service
 public class SyntheseService {
 
-    private final ParametresService parametresService;
+    private final VehiculeService vehiculeService;
     private final RechargeService rechargeService;
     private final TarifRepository tarifRepository;
     private final PrixEssenceRepository prixEssenceRepository;
@@ -32,10 +32,10 @@ public class SyntheseService {
     private final CalculRechargeService calcul;
     private final ZoneId zone;
 
-    public SyntheseService(ParametresService parametresService, RechargeService rechargeService,
+    public SyntheseService(VehiculeService vehiculeService, RechargeService rechargeService,
                            TarifRepository tarifRepository, PrixEssenceRepository prixEssenceRepository,
                            ReleveKmRepository releveRepository, CalculRechargeService calcul, @Value("${zoe.timezone:Europe/Paris}") String zone) {
-        this.parametresService = parametresService;
+        this.vehiculeService = vehiculeService;
         this.rechargeService = rechargeService;
         this.tarifRepository = tarifRepository;
         this.prixEssenceRepository = prixEssenceRepository;
@@ -45,17 +45,17 @@ public class SyntheseService {
     }
 
     @Transactional(readOnly = true)
-    public SyntheseDto calculer() {
-        return calculer(LocalDate.now(zone));
+    public SyntheseDto calculer(Long vehiculeId) {
+        return calculer(vehiculeId, LocalDate.now(zone));
     }
 
     @Transactional(readOnly = true)
-    public SyntheseDto calculer(LocalDate aujourdhui) {
-        Parametres p = parametresService.get();
+    public SyntheseDto calculer(Long vehiculeId, LocalDate aujourdhui) {
+        Vehicule p = vehiculeService.get(vehiculeId);
         List<Tarif> tarifs = tarifRepository.findAllByOrderByDateEffetAsc();
         List<PrixEssence> prixEssences = prixEssenceRepository.findAllByOrderByDateEffetAsc();
-        List<ReleveKm> releves = releveRepository.findAllByOrderByDateReleveAsc();
-        List<RechargeDto> recharges = rechargeService.lister();
+        List<ReleveKm> releves = releveRepository.findAllByVehiculeIdOrderByDateReleveAsc(vehiculeId);
+        List<RechargeDto> recharges = rechargeService.lister(vehiculeId);
 
         // --- Contrat : facultatif. Le suivi part toujours de la date et du kilométrage de début.
         LocalDate contratDebut = p.getContratDebut().withDayOfMonth(1);

@@ -45,7 +45,7 @@ class ExportImportExcelTest {
     @Test
     @SuppressWarnings("unchecked")
     void exportPuisImportRestitueLesDonnees() throws Exception {
-        Parametres p = new Parametres();
+        Vehicule p = new Vehicule();
         p.setContratDebut(LocalDate.of(2025, 9, 1));
         p.setContratDureeAns(3);
         p.setContratKm(30000);
@@ -66,9 +66,9 @@ class ExportImportExcelTest {
         travail.setNom("Borne du travail");
         travail.setPrixKwh(0.42);
         List<ReleveKm> releves = List.of(
-                new ReleveKm(LocalDate.of(2025, 9, 1), 16203),
-                new ReleveKm(LocalDate.of(2025, 10, 1), 17517),
-                new ReleveKm(LocalDate.of(2026, 3, 15), 28396));
+                new ReleveKm(1L, LocalDate.of(2025, 9, 1), 16203),
+                new ReleveKm(1L, LocalDate.of(2025, 10, 1), 17517),
+                new ReleveKm(1L, LocalDate.of(2026, 3, 15), 28396));
 
         byte[] fichier = ExportExcelService.ecrire(p, recharges, tarifs, releves, List.of(travail), essence);
 
@@ -77,12 +77,12 @@ class ExportImportExcelTest {
         ReleveKmRepository releveRepo = mock(ReleveKmRepository.class);
         LieuPersoRepository lieuRepo = mock(LieuPersoRepository.class);
         PrixEssenceRepository essenceRepo = mock(PrixEssenceRepository.class);
-        ParametresService parametresService = mock(ParametresService.class);
-        Parametres cible = new Parametres();
-        org.mockito.Mockito.when(parametresService.get()).thenReturn(cible);
+        VehiculeService vehiculeService = mock(VehiculeService.class);
+        Vehicule cible = new Vehicule();
+        org.mockito.Mockito.when(vehiculeService.get(1L)).thenReturn(cible);
 
-        ImportResultDto resultat = new ImportExcelService(rechargeRepo, tarifRepo, releveRepo, lieuRepo, essenceRepo, parametresService, "Europe/Paris")
-                .importer(new ByteArrayInputStream(fichier));
+        ImportResultDto resultat = new ImportExcelService(rechargeRepo, tarifRepo, releveRepo, lieuRepo, essenceRepo, vehiculeService, "Europe/Paris")
+                .importer(1L, new ByteArrayInputStream(fichier));
 
         assertThat(resultat.recharges()).isEqualTo(2);
         assertThat(resultat.tarifs()).isEqualTo(2);
@@ -146,7 +146,7 @@ class ExportImportExcelTest {
     @Test
     @SuppressWarnings("unchecked")
     void ancienClasseurLitLePrixEssenceDansLaColonneE() throws Exception {
-        Parametres p = new Parametres();
+        Vehicule p = new Vehicule();
         p.setContratDebut(LocalDate.of(2025, 9, 1));
         p.setContratDureeAns(3);
         p.setContratKm(30000);
@@ -154,7 +154,7 @@ class ExportImportExcelTest {
         byte[] fichier = ExportExcelService.ecrire(p,
                 List.of(dto(Lieu.MAISON, LocalDateTime.of(2025, 9, 5, 21, 37), LocalDateTime.of(2025, 9, 6, 8, 49), null, null, 10, null)),
                 List.of(tarif(LocalDate.of(2025, 9, 1), 0.1635, 0.2081, LocalTime.of(22, 0), LocalTime.of(6, 0))),
-                List.of(new ReleveKm(LocalDate.of(2025, 9, 1), 16203)), List.of(), List.of());
+                List.of(new ReleveKm(1L, LocalDate.of(2025, 9, 1), 16203)), List.of(), List.of());
         byte[] ancien;
         try (org.apache.poi.ss.usermodel.Workbook wb = new org.apache.poi.xssf.usermodel.XSSFWorkbook(new ByteArrayInputStream(fichier));
              java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream()) {
@@ -165,11 +165,11 @@ class ExportImportExcelTest {
         }
 
         PrixEssenceRepository essenceRepo = mock(PrixEssenceRepository.class);
-        ParametresService parametresService = mock(ParametresService.class);
-        org.mockito.Mockito.when(parametresService.get()).thenReturn(new Parametres());
+        VehiculeService vehiculeService = mock(VehiculeService.class);
+        org.mockito.Mockito.when(vehiculeService.get(1L)).thenReturn(new Vehicule());
         new ImportExcelService(mock(RechargeRepository.class), mock(TarifRepository.class), mock(ReleveKmRepository.class),
-                mock(LieuPersoRepository.class), essenceRepo, parametresService, "Europe/Paris")
-                .importer(new ByteArrayInputStream(ancien));
+                mock(LieuPersoRepository.class), essenceRepo, vehiculeService, "Europe/Paris")
+                .importer(1L, new ByteArrayInputStream(ancien));
 
         ArgumentCaptor<Iterable<PrixEssence>> pc = ArgumentCaptor.forClass(Iterable.class);
         verify(essenceRepo).saveAll(pc.capture());
@@ -182,15 +182,15 @@ class ExportImportExcelTest {
     /** Véhicule sans contrat : l'export laisse les cellules vides et l'import remet le contrat à vide. */
     @Test
     void sansContratLExportPuisLImportRemetLeContratAVide() throws Exception {
-        Parametres p = new Parametres();
+        Vehicule p = new Vehicule();
         p.setContratDebut(LocalDate.of(2025, 9, 1));
         p.setKmDebut(16203);
         p.setConsoEssenceL100(4.5);
         byte[] fichier = ExportExcelService.ecrire(p, List.of(), List.of(),
-                List.of(new ReleveKm(LocalDate.of(2025, 9, 1), 16203)), List.of(), List.of());
+                List.of(new ReleveKm(1L, LocalDate.of(2025, 9, 1), 16203)), List.of(), List.of());
 
         // la cible avait un contrat : l'import doit l'effacer au lieu de conserver l'ancien
-        Parametres cible = new Parametres();
+        Vehicule cible = new Vehicule();
         cible.setContratDureeAns(3);
         cible.setContratKm(30000);
         cible.setPenaliteParKm(0.0943);
@@ -206,16 +206,16 @@ class ExportImportExcelTest {
 
     @Test
     void contratSansPenaliteRestitueLaPenaliteVide() throws Exception {
-        Parametres p = new Parametres();
+        Vehicule p = new Vehicule();
         p.setContratDebut(LocalDate.of(2025, 9, 1));
         p.setContratDureeAns(3);
         p.setContratKm(30000);
         p.setKmDebut(16203);
         p.setConsoEssenceL100(4.5);
         byte[] fichier = ExportExcelService.ecrire(p, List.of(), List.of(),
-                List.of(new ReleveKm(LocalDate.of(2025, 9, 1), 16203)), List.of(), List.of());
+                List.of(new ReleveKm(1L, LocalDate.of(2025, 9, 1), 16203)), List.of(), List.of());
 
-        Parametres cible = new Parametres();
+        Vehicule cible = new Vehicule();
         cible.setPenaliteParKm(0.0943);
         importer(fichier, cible);
 
@@ -225,15 +225,15 @@ class ExportImportExcelTest {
 
     @Test
     void contratPartielDansLeFichierEstIgnoreAvecUnAvertissement() throws Exception {
-        Parametres p = new Parametres();
+        Vehicule p = new Vehicule();
         p.setContratDebut(LocalDate.of(2025, 9, 1));
         p.setContratKm(30000); // durée absente
         p.setKmDebut(16203);
         p.setConsoEssenceL100(4.5);
         byte[] fichier = ExportExcelService.ecrire(p, List.of(), List.of(),
-                List.of(new ReleveKm(LocalDate.of(2025, 9, 1), 16203)), List.of(), List.of());
+                List.of(new ReleveKm(1L, LocalDate.of(2025, 9, 1), 16203)), List.of(), List.of());
 
-        Parametres cible = new Parametres();
+        Vehicule cible = new Vehicule();
         ImportResultDto resultat = importer(fichier, cible);
 
         assertThat(cible.isContratDefini()).isFalse();
@@ -241,11 +241,11 @@ class ExportImportExcelTest {
         assertThat(resultat.avertissements()).anyMatch(a -> a.contains("Contrat incomplet"));
     }
 
-    private static ImportResultDto importer(byte[] fichier, Parametres cible) throws Exception {
-        ParametresService parametresService = mock(ParametresService.class);
-        org.mockito.Mockito.when(parametresService.get()).thenReturn(cible);
+    private static ImportResultDto importer(byte[] fichier, Vehicule cible) throws Exception {
+        VehiculeService vehiculeService = mock(VehiculeService.class);
+        org.mockito.Mockito.when(vehiculeService.get(1L)).thenReturn(cible);
         return new ImportExcelService(mock(RechargeRepository.class), mock(TarifRepository.class),
                 mock(ReleveKmRepository.class), mock(LieuPersoRepository.class), mock(PrixEssenceRepository.class),
-                parametresService, "Europe/Paris").importer(new ByteArrayInputStream(fichier));
+                vehiculeService, "Europe/Paris").importer(1L, new ByteArrayInputStream(fichier));
     }
 }

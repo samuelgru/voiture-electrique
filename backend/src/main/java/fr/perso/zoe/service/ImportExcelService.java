@@ -36,19 +36,19 @@ public class ImportExcelService {
     private final ReleveKmRepository releveRepository;
     private final LieuPersoRepository lieuRepository;
     private final PrixEssenceRepository prixEssenceRepository;
-    private final ParametresService parametresService;
+    private final VehiculeService vehiculeService;
     private final ZoneId zone;
 
     public ImportExcelService(RechargeRepository rechargeRepository, TarifRepository tarifRepository,
                               ReleveKmRepository releveRepository, LieuPersoRepository lieuRepository,
-                              PrixEssenceRepository prixEssenceRepository, ParametresService parametresService,
+                              PrixEssenceRepository prixEssenceRepository, VehiculeService vehiculeService,
                               @Value("${zoe.timezone:Europe/Paris}") String zone) {
         this.lieuRepository = lieuRepository;
         this.prixEssenceRepository = prixEssenceRepository;
         this.rechargeRepository = rechargeRepository;
         this.tarifRepository = tarifRepository;
         this.releveRepository = releveRepository;
-        this.parametresService = parametresService;
+        this.vehiculeService = vehiculeService;
         this.zone = ZoneId.of(zone);
     }
 
@@ -58,7 +58,13 @@ public class ImportExcelService {
     private record PlageHc(LocalDate date, LocalTime debut, LocalTime fin) {}
 
     @Transactional
-    public ImportResultDto importer(InputStream in) throws IOException {
+    public ImportResultDto importer(Long vehiculeId, InputStream in) throws IOException {
+        // L'import remplace aussi les tarifs, prix de l'essence et lieux, communs à tous les véhicules :
+        // sans véhicule à choisir dans le fichier, il n'est sûr qu'avec un seul véhicule.
+        if (vehiculeService.lister().size() > 1) {
+            throw new IllegalArgumentException(
+                    "L'import Excel n'est pas encore disponible avec plusieurs véhicules (il remplacerait les tarifs et lieux communs)");
+        }
         List<String> avertissements = new ArrayList<>();
         try (Workbook wb = new XSSFWorkbook(in)) {
             Sheet zoe = feuille(wb, "zoe");
@@ -99,6 +105,7 @@ public class ImportExcelService {
                     continue;
                 }
                 Recharge r = new Recharge();
+                r.setVehiculeId(vehiculeId);
                 String cle = normaliser(lieu);
                 if (cle.equals("maison")) {
                     r.setLieu(Lieu.MAISON);
@@ -174,7 +181,7 @@ public class ImportExcelService {
             List<ReleveKm> releves = new ArrayList<>();
             boolean parametresImportes = false;
             if (synthese != null) {
-                Parametres p = parametresService.get();
+                Vehicule p = vehiculeService.get(vehiculeId);
                 Double duree = nombre(cellule(synthese, "B1"));
                 Double kmContrat = nombre(cellule(synthese, "A2"));
                 Double kmDebut = nombre(cellule(synthese, "F2"));
@@ -223,15 +230,15 @@ public class ImportExcelService {
                 if (kmActuel != null && !dejaDansTableau) {
                     parDate.put(LocalDate.now(zone), kmActuel.intValue());
                 }
-                parDate.forEach((d, km) -> releves.add(new ReleveKm(d, km)));
-                parametresService.enregistrer(p);
+                parDate.forEach((d, km) -> releves.add(new ReleveKm(vehiculeId, d, km)));
+                vehiculeService.enregistrer(p);
                 parametresImportes = true;
             } else {
                 avertissements.add("Onglet \"Synthèse\" absent : paramètres et relevés kilométriques non importés");
             }
 
             // ---------- Remplacement des données
-            rechargeRepository.deleteAllInBatch();
+            rechargeRepository.supprimerDuVehicule(vehiculeId);
             lieuRepository.deleteAllInBatch();
             tarifRepository.deleteAllInBatch();
             // Sans aucun prix dans le fichier, on conserve les prix existants (relevés automatiques compris)
@@ -240,7 +247,7 @@ public class ImportExcelService {
             } else {
                 avertissements.add("Aucun prix de l'essence dans le fichier : prix existants conservés");
             }
-            releveRepository.deleteAllInBatch();
+            releveRepository.supprimerDuVehicule(vehiculeId);
             lieuRepository.saveAll(lieux.values());
             rechargeRepository.saveAll(recharges);
             tarifRepository.saveAll(tarifs.values());

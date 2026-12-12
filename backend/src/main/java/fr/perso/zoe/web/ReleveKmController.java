@@ -2,6 +2,7 @@ package fr.perso.zoe.web;
 
 import fr.perso.zoe.model.ReleveKm;
 import fr.perso.zoe.repository.ReleveKmRepository;
+import fr.perso.zoe.service.VehiculeService;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
@@ -13,29 +14,34 @@ import java.util.List;
 public class ReleveKmController {
 
     private final ReleveKmRepository repository;
+    private final VehiculeService vehicules;
 
-    public ReleveKmController(ReleveKmRepository repository) {
+    public ReleveKmController(ReleveKmRepository repository, VehiculeService vehicules) {
         this.repository = repository;
+        this.vehicules = vehicules;
     }
 
+    /** Sans {@code vehiculeId}, le véhicule par défaut. */
     @GetMapping
-    public List<ReleveKm> lister() {
-        return repository.findAllByOrderByDateReleveAsc();
+    public List<ReleveKm> lister(@RequestParam(required = false) Long vehiculeId) {
+        return repository.findAllByVehiculeIdOrderByDateReleveAsc(vehicules.resoudre(vehiculeId));
     }
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public ReleveKm creer(@RequestBody ReleveKm releve) {
+    public ReleveKm creer(@RequestParam(required = false) Long vehiculeId, @RequestBody ReleveKm releve) {
         releve.setId(null);
+        releve.setVehiculeId(vehicules.resoudre(vehiculeId));
         return enregistrer(releve);
     }
 
+    /** Un relevé reste toujours rattaché à son véhicule d'origine. */
     @PutMapping("/{id}")
     public ReleveKm modifier(@PathVariable Long id, @RequestBody ReleveKm releve) {
-        if (!repository.existsById(id)) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Relevé introuvable");
-        }
+        ReleveKm existant = repository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Relevé introuvable"));
         releve.setId(id);
+        releve.setVehiculeId(existant.getVehiculeId());
         return enregistrer(releve);
     }
 
