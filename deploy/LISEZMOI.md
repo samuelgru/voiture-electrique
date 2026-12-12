@@ -1,6 +1,6 @@
 # Déploiement de « Ma Zoé » sur le Synology DS220+
 
-Version 2.8.0 (relevé hebdomadaire du kilométrage, relevé automatique du kilométrage et des recharges depuis la Zoé via MyRenault, relevé automatique des tarifs d'électricité, prix de l'essence séparé des tarifs et relevé mensuel automatique, lieux de recharge personnalisés, export Excel, consultation automatique sur le réseau local) : Spring Boot 4.2 / Java 25, Angular 22, PostgreSQL 19, connexion par identifiant / mot de passe.
+Version 2.11.0 (contrat de location facultatif, suivi poursuivi après la fin du contrat, relevé hebdomadaire du kilométrage, relevé automatique du kilométrage et des recharges depuis la Zoé via MyRenault, relevé automatique des tarifs d'électricité, prix de l'essence séparé des tarifs et relevé mensuel automatique, lieux de recharge personnalisés, export Excel, consultation automatique sur le réseau local) : Spring Boot 4.2 / Java 25, Angular 22, PostgreSQL 19, connexion par identifiant / mot de passe.
 
 Les images sont publiées sur GitHub Container Registry : `ghcr.io/samuelgru/zoe-backend` et `ghcr.io/samuelgru/zoe-frontend`.
 
@@ -12,9 +12,9 @@ Fichiers :
 1. Mettre à jour la version dans `backend/pom.xml` et dans `deploy/docker-compose.yml` (les trois doivent être identiques), puis commiter.
 2. Poser et pousser le tag :
    ```bash
-   git tag v2.8.0 && git push origin main v2.8.0
+   git tag v2.11.0 && git push origin main v2.11.0
    ```
-3. Le workflow GitHub Actions « Publish » construit et publie les trois images (backend, frontend et renault-sidecar, en `:2.8.0` et `:latest`). Suivi dans l'onglet Actions.
+3. Le workflow GitHub Actions « Publish » construit et publie les trois images (backend, frontend et renault-sidecar, en `:2.11.0` et `:latest`). Suivi dans l'onglet Actions.
 
 ## Se connecter à GHCR (une seule fois sur le NAS)
 
@@ -103,6 +103,31 @@ sans saisie, modification ni suppression, et sans Tarifs ni Paramètres. Aucune 
   (ex. `,192.168.1.42` ou `,172.30.0.1` en accès direct). En cas de doute, `sudo docker logs --tail 5 zoe-frontend` donne
   l'adresse de connexion (début de ligne) et celle transmise par le proxy (fin de ligne).
 - Tous les appareils du réseau (y compris un Wi-Fi invité qui partagerait ce réseau) peuvent consulter les données.
+
+---
+
+## Mise à jour depuis la version 2.10.0 (ou 2.9.0, ou 2.8.0)
+
+1. **Sauvegarder la base** et vérifier le dump avant de continuer :
+   ```bash
+   sudo docker exec zoe-db pg_dump -U zoe -d zoe -Fc > zoe-avant-2.11.0.dump
+   sudo docker exec -i zoe-db pg_restore -l < zoe-avant-2.11.0.dump | grep -c "TABLE DATA"   # environ 10 tables
+   ```
+2. Remplacer `docker-compose.yml` par celui de ce dossier (images en `2.11.0`), puis
+   `sudo docker compose pull && sudo docker compose up -d`. Aucune variable à ajouter au `.env`.
+3. Les migrations s'appliquent seules au démarrage (`sudo docker logs zoe-backend --since 60s`, chercher « Successfully applied »).
+   - `V8` (toutes versions) : la durée, le kilométrage du contrat et la pénalité par km deviennent facultatifs. Aucune donnée n'est modifiée.
+   - `V7` (seulement depuis la 2.8.0) : crée la table `synchro` (date de dernière mise à jour des relevés automatiques).
+
+Nouveauté : **le contrat de location est facultatif** (véhicule acheté, par exemple). Page Paramètres : le début du suivi et le compteur
+de départ restent obligatoires, mais la durée et le kilométrage du contrat peuvent être laissés vides (ils vont ensemble ; la pénalité
+n'a de sens qu'avec eux). Sans contrat, la synthèse suit les kilomètres, les coûts et la comparaison avec l'essence, sans écart, pénalité
+ni projection.
+Après la **fin d'un contrat**, le suivi continue : les mois suivants sont marqués « hors contrat », l'écart et la pénalité restent figés au
+bilan final du contrat, et la projection disparaît. L'export et l'import Excel acceptent un contrat vide (cellules `B1`, `A2` et `L5`).
+
+Retour en arrière vers la 2.10.0 : restaurer le dump de l'étape 1 (non testé : une base migrée en `V8` avec un contrat laissé vide ne
+convient pas à l'ancienne version).
 
 ---
 
