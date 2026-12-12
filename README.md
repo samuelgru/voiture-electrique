@@ -11,8 +11,13 @@ Les archives d'images se génèrent avec `./deploy/build-images.sh`.
 | **Recharges** | onglet « Zoe » (heures HC/HP, coût HC, coût HP et total calculés automatiquement) |
 | **Kilométrage** | colonne « Kilométrage » de la synthèse + km actuel (un relevé au 1er de chaque mois) |
 | **Tarifs** | onglet « Prix Electricité » (+ plage d'heures creuses par tarif, nouveaux tarifs réglementés relevés automatiquement), prix de l'essence (SP95-E10, relevé automatique chaque mois) et lieux de recharge |
-| **Relevés Zoé** | kilométrage (1er du mois) et recharges relevés automatiquement via le sidecar MyRenault (`renault-sidecar/`) |
-| **Paramètres** | contrat (durée, km, compteur de départ, pénalité), conso essence, **export et import Excel** |
+| **Relevés Zoé** | kilométrage (1er du mois) et recharges relevés automatiquement via le sidecar MyRenault (`renault-sidecar/`), pour chaque véhicule du compte |
+| **Consolidation** | tous les véhicules sur un écran : une ligne par véhicule, total, coût mensuel d'électricité empilé (à partir de deux véhicules) |
+| **Paramètres** | véhicules (nom, VIN, contrat facultatif : durée, km, pénalité ; compteur de départ ; conso essence), **export et import Excel** du véhicule affiché |
+
+**Plusieurs véhicules** : un sélecteur dans la barre de menu choisit le véhicule affiché (synthèse, recharges, kilométrage, export, import).
+Les véhicules du compte MyRenault sont créés automatiquement (`RENAULT_VIN` peut limiter la liste) ; les tarifs, prix de l'essence et lieux
+de recharge sont communs à tous les véhicules.
 
 Connexion obligatoire, deux comptes définis dans `.env` : **administrateur** (`ADMIN_USERNAME` / `ADMIN_PASSWORD`, accès à tout)
 et **utilisateur** (`USER_USERNAME` / `USER_PASSWORD`, sans les onglets Tarifs et Paramètres ni l'import).
@@ -30,7 +35,7 @@ docker compose up -d --build
 
 L'appli est ensuite sur `http://<ip-du-nas>:8090`. Les données PostgreSQL sont dans `DATA_DIR/pg` (par défaut `./data/pg`).
 
-Pour reprendre l'historique : **Paramètres → Import du fichier Excel** avec `electricite.xlsx`. L'import remplace toutes les données.
+Pour reprendre l'historique : **Paramètres → Import du fichier Excel** avec `electricite.xlsx`. Avec un seul véhicule, l'import remplace toutes les données ; avec plusieurs, il remplace celles du véhicule affiché et complète les tarifs, prix de l'essence et lieux sans toucher à l'existant.
 
 Si le NAS ne peut pas construire les images (trop peu de RAM), construis-les sur le PC pour la bonne architecture puis transfère-les :
 

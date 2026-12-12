@@ -23,7 +23,7 @@ services:
       retries: 10
 
   backend:
-    image: ghcr.io/samuelgru/zoe-backend:2.11.0
+    image: ghcr.io/samuelgru/zoe-backend:2.12.0
     container_name: zoe-backend
     restart: unless-stopped
     depends_on:
@@ -62,7 +62,7 @@ services:
   # Identifiants à renseigner dans .env (RENAULT_EMAIL, RENAULT_PASSWORD). Tous les véhicules du compte sont suivis ;
   # RENAULT_VIN (facultatif) les limite à certains VIN, séparés par des virgules.
   renault-sidecar:
-    image: ghcr.io/samuelgru/zoe-renault-sidecar:2.11.0
+    image: ghcr.io/samuelgru/zoe-renault-sidecar:2.12.0
     container_name: zoe-renault-sidecar
     restart: unless-stopped
     environment:
@@ -73,7 +73,7 @@ services:
       TZ: Europe/Paris
 
   frontend:
-    image: ghcr.io/samuelgru/zoe-frontend:2.11.0
+    image: ghcr.io/samuelgru/zoe-frontend:2.12.0
     container_name: zoe-frontend
     restart: unless-stopped
     depends_on:

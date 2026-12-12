@@ -1,6 +1,6 @@
 # Déploiement de « Ma Zoé » sur le Synology DS220+
 
-Version 2.11.0 (contrat de location facultatif, suivi poursuivi après la fin du contrat, relevé hebdomadaire du kilométrage, relevé automatique du kilométrage et des recharges depuis la Zoé via MyRenault, relevé automatique des tarifs d'électricité, prix de l'essence séparé des tarifs et relevé mensuel automatique, lieux de recharge personnalisés, export Excel, consultation automatique sur le réseau local) : Spring Boot 4.2 / Java 25, Angular 22, PostgreSQL 19, connexion par identifiant / mot de passe.
+Version 2.12.0 (plusieurs véhicules, page de consolidation, contrat de location facultatif, suivi poursuivi après la fin du contrat, relevé hebdomadaire du kilométrage, relevé automatique du kilométrage et des recharges depuis la Zoé via MyRenault, relevé automatique des tarifs d'électricité, prix de l'essence séparé des tarifs et relevé mensuel automatique, lieux de recharge personnalisés, export Excel, consultation automatique sur le réseau local) : Spring Boot 4.2 / Java 25, Angular 22, PostgreSQL 19, connexion par identifiant / mot de passe.
 
 Les images sont publiées sur GitHub Container Registry : `ghcr.io/samuelgru/zoe-backend` et `ghcr.io/samuelgru/zoe-frontend`.
 
@@ -12,9 +12,9 @@ Fichiers :
 1. Mettre à jour la version dans `backend/pom.xml` et dans `deploy/docker-compose.yml` (les trois doivent être identiques), puis commiter.
 2. Poser et pousser le tag :
    ```bash
-   git tag v2.11.0 && git push origin main v2.11.0
+   git tag v2.12.0 && git push origin main v2.12.0
    ```
-3. Le workflow GitHub Actions « Publish » construit et publie les trois images (backend, frontend et renault-sidecar, en `:2.11.0` et `:latest`). Suivi dans l'onglet Actions.
+3. Le workflow GitHub Actions « Publish » construit et publie les trois images (backend, frontend et renault-sidecar, en `:2.12.0` et `:latest`). Suivi dans l'onglet Actions.
 
 ## Se connecter à GHCR (une seule fois sur le NAS)
 
@@ -103,6 +103,47 @@ sans saisie, modification ni suppression, et sans Tarifs ni Paramètres. Aucune 
   (ex. `,192.168.1.42` ou `,172.30.0.1` en accès direct). En cas de doute, `sudo docker logs --tail 5 zoe-frontend` donne
   l'adresse de connexion (début de ligne) et celle transmise par le proxy (fin de ligne).
 - Tous les appareils du réseau (y compris un Wi-Fi invité qui partagerait ce réseau) peuvent consulter les données.
+
+---
+
+## Mise à jour depuis la version 2.11.0 (ou 2.10.0, 2.9.0, 2.8.0)
+
+1. **Sauvegarder la base** et vérifier le dump avant de continuer (la migration `V9` supprime la table `parametres` : sans dump, le retour en
+   arrière est impossible) :
+   ```bash
+   sudo docker exec zoe-db pg_dump -U zoe -d zoe -Fc > zoe-avant-2.12.0.dump
+   sudo docker exec -i zoe-db pg_restore -l < zoe-avant-2.12.0.dump | grep -c "TABLE DATA"   # environ 10 tables
+   ```
+2. Remplacer `docker-compose.yml` par celui de ce dossier (images en `2.12.0`), puis
+   `sudo docker compose pull && sudo docker compose up -d`. Aucune variable à ajouter au `.env`.
+3. Les migrations s'appliquent seules au démarrage (`sudo docker logs zoe-backend --since 60s`, chercher « Successfully applied ») :
+   - `V9` : la table `parametres` devient `vehicule` (votre véhicule actuel devient « Zoé », avec son contrat), et les recharges et relevés
+     lui sont rattachés. Aucune donnée n'est perdue.
+   - `V10` : la dernière mise à jour des relevés automatiques est suivie par véhicule.
+   - `V8` (contrat facultatif) et `V7` (table `synchro`) s'appliquent aussi si vous venez d'une version antérieure.
+
+Nouveautés :
+- **Plusieurs véhicules.** Un sélecteur dans la barre de menu apparaît à partir de deux véhicules : la synthèse, les recharges, le kilométrage,
+  l'export et l'import portent sur le véhicule affiché. **Paramètres → Véhicules** liste, ajoute et modifie les véhicules (nom, VIN, contrat
+  facultatif, consommation essence de comparaison). Pas de suppression de véhicule.
+- **Relevés automatiques par véhicule** (compte MyRenault unique). Au premier passage (démarrage, puis chaque jour), l'application rapproche les
+  véhicules du compte de ses propres véhicules d'après le VIN :
+  - si votre véhicule existant n'a pas de VIN et que le compte n'en contient qu'un, son VIN lui est rattaché ;
+  - les autres véhicules du compte sont créés (nom « marque modèle », suivi à partir du mois courant, compteur de départ = kilométrage actuel,
+    sans contrat, consommation essence de 5,0 L/100 km à ajuster dans Paramètres) ;
+  - **cas ambigu** : si le compte contient plusieurs véhicules et que l'un de vos véhicules n'a pas de VIN, rien n'est créé (un avertissement est
+    journalisé : `sudo docker logs zoe-backend | grep "rapprochement ambigu"`). Renseigner alors le VIN du véhicule dans Paramètres, ou limiter
+    les véhicules suivis avec `RENAULT_VIN`.
+  - `RENAULT_VIN` (facultatif) accepte maintenant plusieurs VIN séparés par des virgules : seuls ces véhicules sont suivis.
+- **Page Consolidation** (à partir de deux véhicules) : une ligne par véhicule, un total, et le coût mensuel d'électricité par véhicule. Chaque
+  véhicule est compté depuis son propre début de suivi ; l'écart au contrat et la pénalité ne sont jamais additionnés.
+- **Export / import Excel par véhicule.** L'import remplace les recharges, relevés et paramètres du véhicule affiché. Avec un seul véhicule, les
+  tarifs, prix de l'essence et lieux sont aussi remplacés ; avec plusieurs, ils sont seulement complétés (l'existant n'est jamais modifié, les
+  différences sont signalées après l'import).
+- **Messages d'erreur lisibles** : les erreurs de validation (contrat incomplet, VIN invalide, recharge de plus de 48 h…) arrivaient en 403 sans
+  message (constaté sur la 2.11.0) ; elles s'affichent maintenant à l'écran.
+
+Retour en arrière vers la 2.11.0 : restaurer le dump de l'étape 1 (une base migrée en `V9` ne convient pas à l'ancienne version).
 
 ---
 
