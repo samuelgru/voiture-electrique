@@ -311,9 +311,10 @@ public class ExportExcelService {
         if (style != null) c.setCellStyle(style);
     }
 
-    private static void nombre(Sheet s, String ref, double valeur, CellStyle style) {
+    private static void nombre(Sheet s, String ref, Number valeur, CellStyle style) {
         Cell c = cellule(s, ref);
-        c.setCellValue(valeur);
+        if (valeur == null) return; // champ optionnel non renseigné (contrat, pénalité) : cellule laissée vide
+        c.setCellValue(valeur.doubleValue());
         if (style != null) c.setCellStyle(style);
     }
 

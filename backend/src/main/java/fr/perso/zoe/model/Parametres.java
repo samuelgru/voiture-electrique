@@ -1,5 +1,6 @@
 package fr.perso.zoe.model;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
 import java.time.LocalDate;
 
@@ -15,33 +16,42 @@ public class Parametres {
     @Column(name = "contrat_debut", nullable = false)
     private LocalDate contratDebut;
 
-    @Column(name = "contrat_duree_ans", nullable = false)
-    private int contratDureeAns;
+    /** Durée du contrat en années ; vide si le véhicule n'est pas sous contrat (achat, par exemple). */
+    @Column(name = "contrat_duree_ans")
+    private Integer contratDureeAns;
 
-    @Column(name = "contrat_km", nullable = false)
-    private int contratKm;
+    /** Kilométrage total autorisé par le contrat ; vide si pas de forfait kilométrique. */
+    @Column(name = "contrat_km")
+    private Integer contratKm;
 
     @Column(name = "km_debut", nullable = false)
     private int kmDebut;
 
-    @Column(name = "penalite_par_km", nullable = false)
-    private double penaliteParKm;
+    /** Pénalité par kilomètre en trop ; vide si aucune pénalité n'est prévue. */
+    @Column(name = "penalite_par_km")
+    private Double penaliteParKm;
 
     @Column(name = "conso_essence_l100", nullable = false)
     private double consoEssenceL100;
+
+    /** Vrai si le forfait kilométrique est connu : kilométrage du contrat et durée renseignés. */
+    @JsonIgnore
+    public boolean isContratDefini() {
+        return contratKm != null && contratDureeAns != null;
+    }
 
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
     public LocalDate getContratDebut() { return contratDebut; }
     public void setContratDebut(LocalDate contratDebut) { this.contratDebut = contratDebut; }
-    public int getContratDureeAns() { return contratDureeAns; }
-    public void setContratDureeAns(int contratDureeAns) { this.contratDureeAns = contratDureeAns; }
-    public int getContratKm() { return contratKm; }
-    public void setContratKm(int contratKm) { this.contratKm = contratKm; }
+    public Integer getContratDureeAns() { return contratDureeAns; }
+    public void setContratDureeAns(Integer contratDureeAns) { this.contratDureeAns = contratDureeAns; }
+    public Integer getContratKm() { return contratKm; }
+    public void setContratKm(Integer contratKm) { this.contratKm = contratKm; }
     public int getKmDebut() { return kmDebut; }
     public void setKmDebut(int kmDebut) { this.kmDebut = kmDebut; }
-    public double getPenaliteParKm() { return penaliteParKm; }
-    public void setPenaliteParKm(double penaliteParKm) { this.penaliteParKm = penaliteParKm; }
+    public Double getPenaliteParKm() { return penaliteParKm; }
+    public void setPenaliteParKm(Double penaliteParKm) { this.penaliteParKm = penaliteParKm; }
     public double getConsoEssenceL100() { return consoEssenceL100; }
     public void setConsoEssenceL100(double consoEssenceL100) { this.consoEssenceL100 = consoEssenceL100; }
 }
