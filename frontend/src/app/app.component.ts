@@ -25,6 +25,9 @@ import { VehiculeService } from './core/vehicule.service';
           <a routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">Synthèse</a>
           <a routerLink="/recharges" routerLinkActive="active">Recharges</a>
           <a routerLink="/kilometrage" routerLinkActive="active">Kilométrage</a>
+          @if (vehicules.vehicules().length > 1) {
+            <a routerLink="/consolidation" routerLinkActive="active">Consolidation</a>
+          }
           @if (auth.estAdmin()) {
             <a routerLink="/tarifs" routerLinkActive="active">Tarifs</a>
             <a routerLink="/parametres" routerLinkActive="active">Paramètres</a>

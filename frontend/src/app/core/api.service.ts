@@ -2,7 +2,7 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable, map } from 'rxjs';
 import { VehiculeService } from './vehicule.service';
-import { ImportResult, LieuPerso, PrixEssence, Recharge, RechargeRequest, ReleveKm, SourceSynchro, StatutSynchro, Synthese, Tarif } from './models';
+import { Consolidation, ImportResult, LieuPerso, PrixEssence, Recharge, RechargeRequest, ReleveKm, SourceSynchro, StatutSynchro, Synthese, Tarif } from './models';
 
 @Injectable({ providedIn: 'root' })
 export class ApiService {
@@ -18,6 +18,11 @@ export class ApiService {
 
   synthese(): Observable<Synthese> {
     return this.http.get<Synthese>(`${this.base}/synthese`, this.options());
+  }
+
+  /** Tous les véhicules, indépendamment du véhicule affiché. */
+  consolidation(): Observable<Consolidation> {
+    return this.http.get<Consolidation>(`${this.base}/consolidation`);
   }
 
   recharges(): Observable<Recharge[]> {

@@ -127,6 +127,37 @@ export interface Synthese {
   mois: Mois[];
 }
 
+export interface LigneConsolidation {
+  vehiculeId: number;
+  nom: string;
+  debutSuivi: string;
+  kmParcourus: number | null;
+  kwh: number;
+  coutElectricite: number;
+  coutAu100km: number | null;
+  coutEssence: number;
+  gain: number;
+  contratDefini: boolean;
+  contratTermine: boolean;
+  /** Km en trop (positif) sur les mois clos du contrat ; propre à chaque véhicule, jamais additionné. */
+  ecartContrat: number | null;
+  penalite: number | null;
+}
+
+export interface Consolidation {
+  vehicules: LigneConsolidation[];
+  total: {
+    kmParcourus: number;
+    kwh: number;
+    coutElectricite: number;
+    coutAu100km: number | null;
+    coutEssence: number;
+    gain: number;
+  };
+  mois: string[];
+  series: { vehiculeId: number; nom: string; couts: number[] }[];
+}
+
 export interface ImportResult {
   recharges: number;
   tarifs: number;
